@@ -5,17 +5,9 @@ import Link from "next/link";
 import useSWR from "swr";
 import {
   CalendarDays,
-  ClipboardList,
-  History,
-  LayoutDashboard,
+  Info,
   MapPin,
   RefreshCw,
-  Settings,
-  ShieldCheck,
-  SlidersHorizontal,
-  Swords,
-  Users,
-  type LucideIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
@@ -33,7 +25,6 @@ import {
   eventMilestones,
   eventPhase,
   stageCountdown,
-  stageOf,
   useNow,
   type Phase,
 } from "./event-insights";
@@ -93,50 +84,6 @@ export function CarnivalAdminLayout({ children }: { children: ReactNode }) {
   const refresh = async () => {
     await Promise.all([data.mutate(), info.mutate(), me.mutate()]);
   };
-  const needsReview = data.data.registrations.filter(
-    (entry) => stageOf(entry) === "review",
-  ).length;
-  const tabs: Array<{
-    href: string;
-    label: string;
-    icon: LucideIcon;
-    count?: number;
-  }> = [
-    {
-      href: EVENTS_ROOT,
-      label: t("nav.overview"),
-      icon: LayoutDashboard,
-    },
-    {
-      href: `${EVENTS_ROOT}/registrations`,
-      label: t("nav.registrations"),
-      icon: ClipboardList,
-      count: needsReview || undefined,
-    },
-    { href: `${EVENTS_ROOT}/athletes`, label: t("nav.athletes"), icon: Users },
-    {
-      href: `${EVENTS_ROOT}/categories`,
-      label: t("nav.categories"),
-      icon: SlidersHorizontal,
-    },
-    {
-      href: `${EVENTS_ROOT}/draws`,
-      label: t("nav.draws"),
-      icon: Swords,
-    },
-    {
-      href: `${EVENTS_ROOT}/policy`,
-      label: t("nav.policy"),
-      icon: ShieldCheck,
-    },
-    { href: `${EVENTS_ROOT}/audit`, label: t("nav.activity"), icon: History },
-    { href: `${EVENTS_ROOT}/settings`, label: t("nav.settings"), icon: Settings },
-  ];
-  const isActive = (href: string) =>
-    href === `${EVENTS_ROOT}/registrations`
-      ? pathname === href || pathname.startsWith(`${href}/`)
-      : pathname === href;
-
   return (
     <AdminContext.Provider
       value={{ workspace: data.data, publicData: info.data, refresh }}
@@ -147,51 +94,7 @@ export function CarnivalAdminLayout({ children }: { children: ReactNode }) {
           onRefresh={refresh}
           showTimeline={pathname === EVENTS_ROOT}
         />
-        <nav
-          aria-label={t("nav.aria")}
-          className="sticky top-0 z-20 -mx-2 border-b bg-background/85 px-2 backdrop-blur supports-[backdrop-filter]:bg-background/70"
-        >
-          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
-            {tabs.map((tab) => {
-              const active = isActive(tab.href);
-              return (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "relative flex shrink-0 items-center gap-2 px-3 py-3 text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-t-md",
-                    active
-                      ? "text-foreground"
-                      : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <tab.icon className="size-4" />
-                  {tab.label}
-                  {tab.count !== undefined && (
-                    <span
-                      className={cn(
-                        "min-w-5 rounded-full px-1.5 text-center text-[11px] font-semibold tabular-nums leading-5",
-                        active
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {tab.count}
-                    </span>
-                  )}
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "absolute inset-x-2 -bottom-px h-0.5 rounded-full transition-colors",
-                      active ? "bg-primary" : "bg-transparent",
-                    )}
-                  />
-                </Link>
-              );
-            })}
-          </div>
-        </nav>
+        <PageGuide pathname={pathname} />
         {children}
       </div>
     </AdminContext.Provider>
@@ -230,6 +133,21 @@ const PHASE_STYLES: Record<Phase, { dot: string; chip: string }> = {
     chip: "border-border bg-muted text-muted-foreground",
   },
 };
+
+/** One plain sentence telling the organizer what the current page is for. */
+function PageGuide({ pathname }: { pathname: string }) {
+  const { t } = useEventsT();
+  const page = pathname.replace(EVENTS_ROOT, "").split("/")[1] || "overview";
+  const key = `guide.${page}`;
+  const text = t(key);
+  if (text === key) return null;
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+      <Info className="mt-0.5 size-4 shrink-0" />
+      {text}
+    </p>
+  );
+}
 
 function EventHero({
   event,

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Pencil, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Pencil, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -149,14 +149,14 @@ export function RegistrationReview({ id }: { id: string }) {
           : "col.guardianConsent",
     );
     return (
-      <div key={kind} className="flex items-start gap-3 rounded-lg border p-3">
+      <div key={kind} className="flex h-full items-start gap-3 rounded-lg border bg-muted/20 p-3">
         <FilePreview
           kind={kind}
           fileKey={key}
           label={label}
           className="size-16 shrink-0"
         />
-        <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex min-h-16 min-w-0 flex-1 flex-col gap-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-medium">{label}</p>
             {item && kind !== "photo" ? (
@@ -172,6 +172,7 @@ export function RegistrationReview({ id }: { id: string }) {
           )}
           {item && (
             <Button
+              className="mt-auto self-start"
               size="sm"
               variant={
                 kind !== "photo" && item.status === "pending"
@@ -189,16 +190,17 @@ export function RegistrationReview({ id }: { id: string }) {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-4">
       <Link
         href="/events/registrations"
-        className="text-sm text-muted-foreground underline underline-offset-4"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
       >
+        <ArrowLeft className="size-4" />
         {t("review.all")}
       </Link>
-      <div className="space-y-3">
-        <div>
-          <h2 className="text-2xl font-semibold">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-semibold tracking-tight">
             {entry.name || entry.athletes.map(playerName).join(" & ")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -212,28 +214,23 @@ export function RegistrationReview({ id }: { id: string }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-muted-foreground">{t("review.review")}</span>
-          <StateBadge value={entry.reviewStatus} />
-          <span className="ml-2 text-muted-foreground">
-            {t("review.payment")}
+          <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
+            <span className="text-muted-foreground">{t("review.review")}</span>
+            <StateBadge value={entry.reviewStatus} />
           </span>
-          <StateBadge value={entry.paymentStatus} />
-          {payment.test &&
-            ["paid", "processing", "refunded"].includes(payment.state) && (
-              <span className="text-amber-600 dark:text-amber-400">
-                {t("pay.test")}
-              </span>
-            )}
-          {payment.refundNeeded && (
-            <span className="font-medium text-destructive">
-              {t("pay.refundNeeded")}
-            </span>
-          )}
+          <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
+            <span className="text-muted-foreground">{t("review.payment")}</span>
+            <StateBadge value={entry.paymentStatus} />
+            {payment.test &&
+              ["paid", "processing", "refunded"].includes(payment.state) && (
+                <span className="text-xs text-amber-600 dark:text-amber-400">
+                  {t("pay.test")}
+                </span>
+              )}
+          </span>
           {inactive && (
-            <>
-              <span className="ml-2 text-muted-foreground">
-                {t("rv.entryStatus")}
-              </span>
+            <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
+              <span className="text-muted-foreground">{t("rv.entryStatus")}</span>
               <StateBadge
                 value={
                   entry.reviewStatus === "rejected"
@@ -241,7 +238,12 @@ export function RegistrationReview({ id }: { id: string }) {
                     : entry.registrationStatus
                 }
               />
-            </>
+            </span>
+          )}
+          {payment.refundNeeded && (
+            <span className="font-medium text-destructive">
+              {t("pay.refundNeeded")}
+            </span>
           )}
         </div>
       </div>
@@ -250,71 +252,83 @@ export function RegistrationReview({ id }: { id: string }) {
           {t("review.drawLock")}
         </p>
       )}
-      <Card>
-        <CardContent className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {t("review.contact")}
-            </p>
-            <p className="mt-1 font-medium">
-              {entry.contactName || t("common.notProvided")}
-            </p>
-            {entry.contactRelationship && (
-              <p className="text-sm">{status(entry.contactRelationship)}</p>
-            )}
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">
-              {t("review.contactDetails")}
-            </p>
-            <p className="mt-1">
-              {entry.contactMobile || t("common.notProvided")}
-            </p>
-            <p className="text-sm">{entry.contactEmail}</p>
-          </div>
-          <div>
-            <p className="text-sm text-muted-foreground">{t("review.fee")}</p>
-            <p className="mt-1 font-medium">{money(entry.fee)}</p>
-          </div>
-          {(entry.fee > 0 || payment.reference) && (
-            <div>
-              <p className="text-sm text-muted-foreground">
-                {t("review.paymentRef")}
-              </p>
-              <p className="mt-1 break-all text-sm">
-                {payment.reference || t("common.notProvided")}
-              </p>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="text-base">{t("review.contact")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">{t("review.contact")}</dt>
+              <dd className="font-medium">
+                {entry.contactName || t("common.notProvided")}
+                {entry.contactRelationship && (
+                  <span className="font-normal text-muted-foreground">
+                    {" "}
+                    · {status(entry.contactRelationship)}
+                  </span>
+                )}
+              </dd>
+              <dt className="text-muted-foreground">{t("field.mobile")}</dt>
+              <dd>{entry.contactMobile || t("common.notProvided")}</dd>
+              {entry.contactEmail && (
+                <>
+                  <dt className="text-muted-foreground">{t("rv.email")}</dt>
+                  <dd className="break-all">{entry.contactEmail}</dd>
+                </>
+              )}
+            </dl>
+          </CardContent>
+        </Card>
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle className="text-base">{t("review.payment")}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              <dt className="text-muted-foreground">{t("review.fee")}</dt>
+              <dd className="font-medium">{money(entry.fee)}</dd>
+              {(entry.fee > 0 || payment.reference) && (
+                <>
+                  <dt className="text-muted-foreground">{t("review.paymentRef")}</dt>
+                  <dd className="break-all font-mono text-xs leading-5">
+                    {payment.reference || t("common.notProvided")}
+                  </dd>
+                </>
+              )}
               {payment.refundedAmount > 0 && (
-                <p className="mt-1 text-sm">
-                  {t("pay.refunded", { amount: money(payment.refundedAmount) })}
-                </p>
+                <>
+                  <dt className="sr-only">{t("review.payment")}</dt>
+                  <dd className="col-span-2">
+                    {t("pay.refunded", { amount: money(payment.refundedAmount) })}
+                  </dd>
+                </>
               )}
-              {entry.paymentInfo && entry.fee > 0 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-2"
-                  disabled={checking}
-                  onClick={async () => {
-                    setChecking(true);
-                    try {
-                      await refreshPayment(id);
-                      await refresh();
-                      toast.success(t("pay.checked"));
-                    } catch (error) {
-                      toast.error(errorMessage(error));
-                    } finally {
-                      setChecking(false);
-                    }
-                  }}
-                >
-                  {t("pay.check")}
-                </Button>
-              )}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </dl>
+            {entry.paymentInfo && entry.fee > 0 && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={checking}
+                onClick={async () => {
+                  setChecking(true);
+                  try {
+                    await refreshPayment(id);
+                    await refresh();
+                    toast.success(t("pay.checked"));
+                  } catch (error) {
+                    toast.error(errorMessage(error));
+                  } finally {
+                    setChecking(false);
+                  }
+                }}
+              >
+                {t("pay.check")}
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
       <div className="space-y-4">
         {entry.athletes.map((athlete, index) => {
           const age = ageOf(athlete);
@@ -384,56 +398,81 @@ export function RegistrationReview({ id }: { id: string }) {
                 </div>
               </CardHeader>
               <CardContent className="space-y-5">
-                <dl className="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 lg:grid-cols-2">
                   {[
                     {
-                      label: t("field.dob"),
-                      value: athlete.dob ? date(athlete.dob.slice(0, 10)) : "",
+                      title: t("rv.athlete"),
+                      fields: [
+                        {
+                          label: t("field.dob"),
+                          value: athlete.dob
+                            ? `${date(athlete.dob.slice(0, 10))}${age !== null ? ` (${t("rv.age", { age })})` : ""}`
+                            : "",
+                        },
+                        {
+                          label: t("field.gender"),
+                          value: athlete.gender ? status(athlete.gender) : "",
+                        },
+                        { label: t("field.mobile"), value: athlete.mobile },
+                        {
+                          label: t("field.school"),
+                          value: textValue(athlete.school, athlete.club),
+                        },
+                      ],
                     },
                     {
-                      label: t("field.gender"),
-                      value: athlete.gender ? status(athlete.gender) : "",
+                      title: t("rv.guardianEmergency"),
+                      fields: [
+                        {
+                          label: t("field.guardian"),
+                          value: textValue(athlete.guardianName),
+                        },
+                        {
+                          label: t("field.guardianMobile"),
+                          value: textValue(athlete.guardianMobile),
+                        },
+                        {
+                          label: t("field.emergency"),
+                          value: textValue(athlete.emergencyContact),
+                        },
+                        {
+                          label: t("rv.declaration"),
+                          value:
+                            athlete.guardianConsent === true
+                              ? t("review.consentRecorded")
+                              : age !== null && age >= 18
+                                ? t("review.consentAdult")
+                                : t("review.consentCheck"),
+                        },
+                      ],
                     },
-                    { label: t("field.mobile"), value: athlete.mobile },
-                    {
-                      label: t("field.school"),
-                      value: textValue(athlete.school, athlete.club),
-                    },
-                    {
-                      label: t("field.guardian"),
-                      value: textValue(athlete.guardianName),
-                    },
-                    {
-                      label: t("field.guardianMobile"),
-                      value: textValue(athlete.guardianMobile),
-                    },
-                    {
-                      label: t("field.emergency"),
-                      value: textValue(athlete.emergencyContact),
-                    },
-                    {
-                      label: t("rv.declaration"),
-                      value:
-                        athlete.guardianConsent === true
-                          ? t("review.consentRecorded")
-                          : age !== null && age >= 18
-                            ? t("review.consentAdult")
-                            : t("review.consentCheck"),
-                    },
-                  ].map((field) => (
-                    <div key={field.label}>
-                      <dt className="text-muted-foreground">{field.label}</dt>
-                      <dd className="mt-1">
-                        {field.value || t("common.notProvided")}
-                      </dd>
+                  ].map((group) => (
+                    <div key={group.title} className="rounded-lg border p-4">
+                      <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                        {group.title}
+                      </p>
+                      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                        {group.fields.map((field) => (
+                          <Fragment key={field.label}>
+                            <dt className="text-muted-foreground">{field.label}</dt>
+                            <dd
+                              className={
+                                field.value ? "" : "text-muted-foreground"
+                              }
+                            >
+                              {field.value || t("common.notProvided")}
+                            </dd>
+                          </Fragment>
+                        ))}
+                      </dl>
                     </div>
                   ))}
-                </dl>
+                </div>
                 <div>
                   <p className="mb-2 text-sm font-medium">
                     {t("rv.documents")}
                   </p>
-                  <div className="grid items-start gap-3 lg:grid-cols-3">
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                     {tile(athlete, "photo")}
                     {tile(athlete, "age_proof")}
                     {(athlete.guardianConsentKey ||
@@ -448,33 +487,43 @@ export function RegistrationReview({ id }: { id: string }) {
       </div>
 
       {/* Decision bar: what is left, and the actions, always in reach. */}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
-        <p
-          className={
-            readyToApprove || inactive
-              ? "text-sm text-muted-foreground"
-              : "text-sm font-medium"
-          }
-        >
-          {inactive
-            ? ""
-            : entry.reviewStatus === "approved"
-              ? status("approved")
-              : readyToApprove
-                ? t("rv.ready")
-                : `${t("rv.progress", {
-                    done: checks.length - waiting.length,
-                    total: checks.length,
-                  })} · ${waiting
-                    .slice(0, 3)
-                    .map((check) =>
-                      entry.athletes.length > 1
-                        ? `${check.name}: ${check.label}`
-                        : check.label,
-                    )
-                    .join(", ")}${waiting.length > 3 ? "…" : ""}`}
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
+        {!inactive && (
+          <div className="flex min-w-0 items-start gap-2 text-sm">
+            {entry.reviewStatus === "approved" || readyToApprove ? (
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok" />
+            ) : (
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-status-warn" />
+            )}
+            <div>
+              <p className="font-medium">
+                {entry.reviewStatus === "approved"
+                  ? status("approved")
+                  : readyToApprove
+                    ? t("rv.ready")
+                    : t("rv.progress", {
+                        done: checks.length - waiting.length,
+                        total: checks.length,
+                      })}
+              </p>
+              {entry.reviewStatus !== "approved" && !readyToApprove && (
+                <p className="text-muted-foreground">
+                  {t("rv.stillToCheck", {
+                    items: `${waiting
+                      .slice(0, 3)
+                      .map((check) =>
+                        entry.athletes.length > 1
+                          ? `${check.name}: ${check.label}`
+                          : check.label,
+                      )
+                      .join(", ")}${waiting.length > 3 ? "…" : ""}`,
+                  })}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {nextEntry ? (
             <Button asChild variant="ghost">
               <Link href={`${EVENTS_ROOT}/registrations/${nextEntry.id}`}>

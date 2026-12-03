@@ -52,7 +52,7 @@ export default function RootLayout({
         >
           <AccentInit />
           <LanguageProvider>{children}</LanguageProvider>
-          <Toaster />
+          <Toaster position="top-center" />
         </ThemeProvider>
       </body>
     </html>

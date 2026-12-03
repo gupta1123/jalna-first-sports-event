@@ -8,6 +8,7 @@ export function PrizeSummary({ category }: { category: CategoryRule }) {
   return (
     <div className="space-y-1 text-sm">
       <p>
+        <span className="text-muted-foreground">Prizes: </span>
         {rows.map((row, index) => (
           <span key={row.place}>
             {index > 0 ? " · " : ""}

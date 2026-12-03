@@ -610,8 +610,7 @@ export function CarnivalRegistrationForm({
         </h1>
         <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground">
           <Save className="size-4" />
-          Your draft is kept in this browser tab while you complete
-          registration.
+          Your answers are saved in this browser tab until you submit.
         </p>
       </div>
       <ol aria-label="Registration steps" className="grid grid-cols-3 gap-2">
@@ -749,7 +748,7 @@ export function CarnivalRegistrationForm({
                       ? "Pair name"
                       : "Entry name (optional)"
                 }
-                required={category?.entryType !== "individual"}
+                required={category?.entryType === "team" || category?.entryType === "pair"}
               >
                 <Input
                   value={draft.name}
@@ -790,8 +789,8 @@ export function CarnivalRegistrationForm({
                 </p>
               )}
               <p className="mt-2 text-muted-foreground">
-                You can submit separate legitimate entries for other players or
-                sports.
+                Registering someone else, or another sport? Submit a separate
+                entry for each.
               </p>
             </div>
             <Button
