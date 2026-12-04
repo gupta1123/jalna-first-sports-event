@@ -10,10 +10,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login, setAuthToken } from "@/lib/api";
+import { loginDestination } from "@/lib/auth-navigation";
 import { toast } from "sonner";
 import { useLanguage } from "@/components/LanguageProvider";
 import { tr } from "@/lib/i18n";
 import { Eye, EyeOff } from "lucide-react";
+import { LoginSportsPanel } from "@/components/login-sports-panel";
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(6) });
 
@@ -100,9 +102,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
       await clearCachedData(() => true, undefined, { revalidate: false });
       toast.success(tr(lang, "login.toast.success"));
       setErrorMessage(null);
-      const requestedNext = search.get("next");
-      const next = requestedNext?.startsWith("/") && !requestedNext.startsWith("//") && !requestedNext.includes("\\") ? requestedNext : "/sports-fest";
-      router.replace(next);
+      router.replace(loginDestination(search.get("next"), res.user?.role));
     } catch (err: unknown) {
       const anyErr = err as { response?: { status?: number; data?: unknown } };
       const status = anyErr?.response?.status;
@@ -176,7 +176,9 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
                 <Label htmlFor="email">{tr(lang, "login.labels.email")}</Label>
                 <Input
                   id="email"
+                  name="email"
                   type="email"
+                  autoComplete="username"
                   placeholder={tr(lang, "login.placeholder.email")}
                   required
                   value={email}
@@ -197,7 +199,9 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
                 <div className="relative">
                   <Input
                     id="password"
+                    name="password"
                     type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
                     required
                     value={password}
                     onChange={(e) => {
@@ -235,14 +239,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<"div">) 
               {/* Social sign-in and sign-up removed */}
             </div>
           </form>
-          <div className="bg-muted relative hidden md:block">
-            <img src="/MyJalna.png" alt="Jalna First Sports Event" className="absolute inset-0 h-full w-full object-contain p-16 opacity-15" />
-            <div className="absolute inset-0 grid place-items-center">
-              <div className="backdrop-blur-[2px] bg-background/40 dark:bg-black/30 rounded-md px-4 py-2 shadow-sm">
-                <div className="text-xl font-semibold tracking-tight">Jalna First Sports Event</div>
-              </div>
-            </div>
-          </div>
+          <LoginSportsPanel />
         </CardContent>
       </Card>
       {/* Disclaimer removed as requested */}

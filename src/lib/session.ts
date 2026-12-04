@@ -9,6 +9,6 @@ export async function signOut() {
     // Clear the browser session even when the logout request cannot complete.
   } finally {
     Cookies.remove("ss_token", { path: "/" });
-    window.location.href = "/sports-fest";
+    window.location.href = "/login";
   }
 }

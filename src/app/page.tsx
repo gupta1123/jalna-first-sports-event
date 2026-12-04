@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 
-export default function Home() {
-  redirect("/sports-fest");
+export default async function Home() {
+  const token = (await cookies()).get("ss_token")?.value;
+  redirect(token ? "/sports-fest" : "/login");
 }

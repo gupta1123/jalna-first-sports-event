@@ -23,7 +23,7 @@ npm start
 
 | Route | Purpose |
 | --- | --- |
-| `/` | Opens the public sports portal |
+| `/` | Opens login for signed-out users, or the sports portal for an existing session |
 | `/sports-fest` | Sports, categories, fees, rules and prizes |
 | `/sports-fest/register` | Athlete and team registration, documents and consent |
 | `/sports-fest/my-registrations` | Own entries, corrections, payment status and Razorpay checkout |
@@ -39,7 +39,7 @@ npm start
 
 ## Accounts and backend
 
-Sign in at `/login` with an existing **My Jalna account**. The standalone frontend continues to use the shared backend; it does not create a new database or account system. The Carnival `/me` response controls organizer access, and the backend authorizes all protected operations. Public visitors can browse sports and published fixtures without signing in.
+The app opens on `/login` when signed out. Use the same email and password as your existing **My Jalna account**; login sends the same `POST /api/auth/login` request to the shared backend. Admin, superadmin and owner accounts go to `/events` after login; participants go to `/sports-fest`. A requested registration or organizer page is preserved through login, and signing out returns to the login screen. The standalone frontend does not create a new database or account system. The Carnival `/me` response controls organizer access, and the backend authorizes all protected operations. Public visitors can still browse sports and published fixtures through their direct links.
 
 `NEXT_PUBLIC_API_BASE_URL` configures the My Jalna authentication API. `CARNIVAL_API_URL` optionally configures a separate server-side Carnival backend origin. Both default to the existing Jalna backend; use origins without `/api/carnival/v1`.
 
