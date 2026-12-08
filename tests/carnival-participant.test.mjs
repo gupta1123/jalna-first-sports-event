@@ -7,6 +7,7 @@ import {
   editableDetails,
   mobileNumber,
   normalizeAthlete,
+  normalizeRegistration,
   playerPayload,
   restorePlayer,
   validateDraft,
@@ -87,6 +88,40 @@ test("server review results, captain and club are read back", () => {
   assert.equal(athlete.guardianConsent, true);
   const missing = normalizeAthlete({ athleteId: "2", ageProofReviewStatus: "pending" });
   assert.equal(missing.ageProofReview.status, "", "a document that was never uploaded is not pending review");
+});
+
+test("the renamed emergencyContactMobile field reaches registration review", () => {
+  const entry = normalizeRegistration({
+    id: "JSC-TEST-EMERGENCY",
+    athletes: [{
+      athleteId: "athlete-test",
+      guardianMobile: "9876543211",
+      emergencyContactMobile: "9876543212",
+      secondaryContactMobile: "",
+    }],
+  });
+  assert.equal(entry.athletes[0].emergencyContact, "9876543212");
+  assert.equal(entry.athletes[0].guardianMobile, "9876543211");
+});
+
+test("the new emergency field takes priority when older aliases are also present", () => {
+  const athlete = normalizeAthlete({
+    emergencyContactMobile: "9876543212",
+    emergencyContact: "9876543213",
+    secondaryContactMobile: "9876543214",
+  });
+  assert.equal(athlete.emergencyContact, "9876543212");
+});
+
+test("older emergency-contact records remain readable", () => {
+  assert.equal(normalizeAthlete({ emergencyContact: "9876543212" }).emergencyContact, "9876543212");
+  assert.equal(normalizeAthlete({ secondaryContactMobile: "9876543212" }).emergencyContact, "9876543212");
+  assert.equal(normalizeAthlete({ emergencyContactMobile: "", secondaryContactMobile: "9876543212" }).emergencyContact, "9876543212");
+});
+
+test("nested emergency details are read without substituting the guardian number", () => {
+  assert.equal(normalizeAthlete({ details: { emergencyContactMobile: "9876543212" } }).emergencyContact, "9876543212");
+  assert.equal(normalizeAthlete({ guardianMobile: "9876543211" }).emergencyContact, "");
 });
 
 test("a correction sends only changed fields the server accepts", () => {

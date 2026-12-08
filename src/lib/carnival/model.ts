@@ -80,6 +80,7 @@ export function normalizeAthlete(value: unknown): Athlete {
     captain: item.captain === true || item.isCaptain === true,
     substitute: item.substitute === true || item.isSubstitute === true,
     emergencyContact: textValue(
+      item.emergencyContactMobile,
       item.emergencyContact,
       item.secondaryContactMobile,
     ),
