@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, Suspense, useContext, useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -9,7 +9,7 @@ import {
   MapPin,
   RefreshCw,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   carnivalSWRConfig,
   getAdminWorkspace,
@@ -17,6 +17,7 @@ import {
   getPublicCarnival,
 } from "@/lib/carnival/api";
 import type { AdminWorkspace, PublicCarnival } from "@/lib/carnival/types";
+import { organizerHref } from "@/lib/carnival/registration-navigation";
 import { cn } from "@/lib/utils";
 import { Busy, Empty, ErrorPanel } from "./shared";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ import {
   type Phase,
 } from "./event-insights";
 import { useEventsT } from "./i18n";
+import { PageBackLink } from "./page-back-link";
 
 export const EVENTS_ROOT = "/events";
 
@@ -84,20 +86,44 @@ export function CarnivalAdminLayout({ children }: { children: ReactNode }) {
   const refresh = async () => {
     await Promise.all([data.mutate(), info.mutate(), me.mutate()]);
   };
+  const isRegistrationDetail = /^\/events\/registrations\/[^/]+\/?$/.test(pathname);
   return (
     <AdminContext.Provider
       value={{ workspace: data.data, publicData: info.data, refresh }}
     >
       <div className="space-y-6">
-        <EventHero
-          event={info.data.event}
-          onRefresh={refresh}
-          showTimeline={pathname === EVENTS_ROOT}
-        />
-        <PageGuide pathname={pathname} />
+        {pathname === `${EVENTS_ROOT}/registrations` && (
+          <Suspense fallback={null}>
+            <RegistrationListBackLink />
+          </Suspense>
+        )}
+        {!isRegistrationDetail && (
+          <>
+            <EventHero
+              event={info.data.event}
+              onRefresh={refresh}
+              showTimeline={pathname === EVENTS_ROOT}
+            />
+            <PageGuide pathname={pathname} />
+          </>
+        )}
         {children}
       </div>
     </AdminContext.Provider>
+  );
+}
+
+function RegistrationListBackLink() {
+  const category = useSearchParams().get("drawCategory");
+  const { t } = useEventsT();
+  if (!category) return null;
+  return (
+    <div>
+      <PageBackLink
+        href={organizerHref("draws", { category })}
+        label={t("review.backTo", { page: t("nav.draws") })}
+      />
+    </div>
   );
 }
 
@@ -149,6 +175,31 @@ function PageGuide({ pathname }: { pathname: string }) {
   );
 }
 
+export function RefreshWorkspaceButton({ onRefresh }: { onRefresh: () => Promise<void> }) {
+  const { t } = useEventsT();
+  const [refreshing, setRefreshing] = useState(false);
+  return (
+    <Button
+      size="icon"
+      variant="ghost"
+      className="size-8"
+      aria-label={t("hero.refresh")}
+      title={t("hero.refresh")}
+      disabled={refreshing}
+      onClick={async () => {
+        setRefreshing(true);
+        try {
+          await onRefresh();
+        } finally {
+          setRefreshing(false);
+        }
+      }}
+    >
+      <RefreshCw aria-hidden="true" className={cn("size-4", refreshing && "animate-spin")} />
+    </Button>
+  );
+}
+
 function EventHero({
   event,
   onRefresh,
@@ -161,7 +212,6 @@ function EventHero({
 }) {
   const now = useNow();
   const { t, date, content, locale } = useEventsT();
-  const [refreshing, setRefreshing] = useState(false);
   const { phase, next: dateNext } = eventPhase(event, now);
   // With a backend stage, the countdown follows the stage; without one, the dates decide.
   const next = event.stage ? stageCountdown(event, now) : dateNext;
@@ -243,26 +293,7 @@ function EventHero({
           </div>
         )}
 
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon"
-            variant="ghost"
-            className="size-8"
-            aria-label={t("hero.refresh")}
-            title={t("hero.refresh")}
-            disabled={refreshing}
-            onClick={async () => {
-              setRefreshing(true);
-              try {
-                await onRefresh();
-              } finally {
-                setRefreshing(false);
-              }
-            }}
-          >
-            <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
-          </Button>
-        </div>
+        <RefreshWorkspaceButton onRefresh={onRefresh} />
       </div>
       {showTimeline && <MilestoneTrack event={event} now={now} />}
     </section>

@@ -9,11 +9,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { carnivalSWRConfig, getCarnivalMe, getPublicCarnival } from "@/lib/carnival/api";
 import { playerName, textValue } from "@/lib/carnival/model";
+import { organizerHref } from "@/lib/carnival/registration-navigation";
 import { drawMatches, type DrawMatch } from "@/lib/carnival/draws";
 import { myFixture } from "@/lib/carnival/my-fixtures";
 import type { CarnivalRegistration, CategoryRule, JsonRecord } from "@/lib/carnival/types";
 import { cn } from "@/lib/utils";
-import { EVENTS_ROOT, useCarnivalAdmin } from "./admin-context";
+import { useCarnivalAdmin } from "./admin-context";
 import { BracketView, useMatchLabels } from "./draw-bracket";
 import { DrawManager } from "./draw-manager";
 import { scoringFor } from "@/lib/carnival/scoring";
@@ -68,7 +69,7 @@ export function Steps({ steps, compact }: { steps: { key: string; state: "done" 
   );
 }
 
-export function AdminDraws() {
+export function AdminDraws({ initialCategory }: { initialCategory: string }) {
   const { workspace, publicData, refresh } = useCarnivalAdmin();
   const { t, content, eventLabel } = useEventsT();
   const categories = publicData.sports.flatMap((sport) => sport.categories);
@@ -93,6 +94,7 @@ export function AdminDraws() {
 
   // Opens where you left off; otherwise on the first category that has something to do.
   const [event, setEvent] = useState(() => {
+    if (categories.some((c) => c.event === initialCategory)) return initialCategory;
     const stored = typeof window === "undefined" ? "" : window.sessionStorage.getItem(STORED);
     if (stored && categories.some((c) => c.event === stored)) return stored;
     for (const wanted of ["draft", "published", "ready", "review", "payment"] as DrawStatus[]) {
@@ -243,7 +245,12 @@ export function AdminDraws() {
             <div className="flex items-center gap-2">
               {needsEntries && (
                 <Button asChild>
-                  <Link href={`${EVENTS_ROOT}/registrations?sport=${encodeURIComponent(sportName)}`}>
+                  <Link href={organizerHref("registrations", {
+                    drawCategory: event,
+                    sport: sportName,
+                    category: event,
+                    show: blocker === "review" ? "review" : "",
+                  })}>
                     {t(blocker === "review" ? "draws.reviewEntries" : "draws.seeEntries")}
                   </Link>
                 </Button>

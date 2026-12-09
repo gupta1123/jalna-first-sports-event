@@ -58,7 +58,6 @@ export function CarnivalLanding() {
 
 function Overview({ data }: { data: PublicCarnival }) {
   const { event, sports } = data;
-  const open = event.registration?.status === "open";
   const stage = event.stage;
   const afterRegistration = stage === "event_running" || stage === "event_over";
   const stageLabel = stage
@@ -103,19 +102,9 @@ function Overview({ data }: { data: PublicCarnival }) {
           <div className="flex flex-wrap gap-2">
             <Button asChild>
               <Link
-                href={
-                  open
-                    ? "/sports-fest/register"
-                    : afterRegistration
-                      ? "/sports-fest/draws"
-                      : "/sports-fest/sports"
-                }
+                href={afterRegistration ? "/sports-fest/draws" : "/sports-fest/sports"}
               >
-                {open
-                  ? "Register for a sport"
-                  : afterRegistration
-                    ? "Fixtures & results"
-                    : "Explore sports & rules"}
+                {afterRegistration ? "Fixtures & results" : "Explore sports & rules"}
               </Link>
             </Button>
             <Button variant="outline" asChild>
@@ -148,7 +137,7 @@ function Overview({ data }: { data: PublicCarnival }) {
             icon: Users,
             title: "2. Add the athletes",
             description:
-              "Register yourself, your child or your team with your My Jalna account. Upload a photo and age proof for each athlete.",
+              "Register yourself, your child or your team in the My Jalna app. Upload a photo and age proof for each athlete.",
           },
           {
             icon: ShieldCheck,
@@ -282,9 +271,6 @@ const entryText = (category: CategoryRule) =>
 const feeText = (category: CategoryRule) =>
   feeIsPending(category) ? "To be announced" : categoryFeeText(category);
 
-const registerHref = (category: CategoryRule) =>
-  `/sports-fest/register?event=${encodeURIComponent(category.event)}`;
-
 function CategoryStatus({ category, canRegister }: { category: CategoryRule; canRegister: boolean }) {
   if (canRegister)
     return (
@@ -322,9 +308,6 @@ function SportsTable({
             <TableHead>Age</TableHead>
             <TableHead>Prizes</TableHead>
             <TableHead>Status</TableHead>
-            <TableHead className="pr-4 text-right">
-              <span className="sr-only">Action</span>
-            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -334,7 +317,7 @@ function SportsTable({
             return (
               <Fragment key={sport.name}>
                 <TableRow className="bg-muted/20 hover:bg-muted/20">
-                  <TableCell colSpan={7} className="pl-4">
+                  <TableCell colSpan={6} className="pl-4">
                     <button
                       type="button"
                       onClick={() => onPickSport(sport.name)}
@@ -402,13 +385,6 @@ function SportsTable({
                       <TableCell className="align-top">
                         <CategoryStatus category={category} canRegister={canRegister} />
                       </TableCell>
-                      <TableCell className="pr-4 text-right align-top">
-                        {canRegister && (
-                          <Button size="sm" asChild>
-                            <Link href={registerHref(category)}>Register</Link>
-                          </Button>
-                        )}
-                      </TableCell>
                     </TableRow>
                   );
                 })}
@@ -456,13 +432,6 @@ function CategoryTile({ category, open }: { category: CategoryRule; open: boolea
       {category.rulesText && (
         <p className="whitespace-pre-line text-sm text-muted-foreground">{category.rulesText}</p>
       )}
-      {canRegister && (
-        <Button size="sm" className="mt-auto w-full" asChild>
-          <Link href={registerHref(category)}>
-            Register
-          </Link>
-        </Button>
-      )}
     </div>
   );
 }
@@ -483,9 +452,7 @@ export function EventRules() {
           </CardHeader>
           <CardContent>
             <ul className="list-disc space-y-3 pl-5 text-sm leading-relaxed text-muted-foreground">
-              {event.generalRules
-                ?.filter((rule) => !/mobile app only/i.test(rule))
-                .map((rule) => (
+              {event.generalRules?.map((rule) => (
                   <li key={rule}>{rule}</li>
                 ))}
             </ul>
@@ -501,7 +468,7 @@ export function EventRules() {
   );
 }
 
-export function EventSchedule() {
+export function EventSchedule({ fromSettings }: { fromSettings: boolean }) {
   return (
     <WithPublicEvent>
       {({ event }) => (
@@ -529,7 +496,7 @@ export function EventSchedule() {
               ))}
             </div>
             <Button asChild variant="outline" className="mt-6">
-              <Link href="/sports-fest/draws">
+              <Link href={fromSettings ? "/sports-fest/draws?from=settings" : "/sports-fest/draws"}>
                 View published fixtures & results
               </Link>
             </Button>

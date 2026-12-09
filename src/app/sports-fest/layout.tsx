@@ -3,7 +3,7 @@ import { CarnivalDashboardFrame } from "@/components/carnival/dashboard-frame";
 export const metadata: Metadata = {
   title: "Jalna Sports Fest 2027",
   description:
-    "Explore sports, register athletes and teams, and track your Jalna Sports Fest entry.",
+    "Explore sports, rules, schedules, fixtures, and results for Jalna Sports Fest.",
 };
 export default function SportsFestLayout({
   children,

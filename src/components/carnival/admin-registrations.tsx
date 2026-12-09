@@ -21,9 +21,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { makeCsv, playerName, paymentOf } from "@/lib/carnival/model";
+import { organizerHref, queryPage, queryText, registrationReviewHref, type PageQuery } from "@/lib/carnival/registration-navigation";
 import type { CarnivalRegistration } from "@/lib/carnival/types";
 import { cn } from "@/lib/utils";
-import { EVENTS_ROOT, useCarnivalAdmin } from "./admin-context";
+import { useCarnivalAdmin } from "./admin-context";
 import {
   matchesQuick,
   pendingDocuments,
@@ -43,18 +44,8 @@ const PAGE_SIZE = 20;
 
 const entryTitle = (r: CarnivalRegistration) =>
   r.name || r.athletes.map(playerName).join(" & ") || r.id;
-const entryHref = (id: string) =>
-  `${EVENTS_ROOT}/registrations/${encodeURIComponent(id)}`;
-
-export function AdminRegistrations({
-  show = "",
-  initialSport = "",
-}: {
-  /** Filters carried over from an overview number (`?show=`) or sport (`?sport=`). */
-  show?: string;
-  initialSport?: string;
-}) {
-  const initialQuick: Quick | "" = QUICK_FILTERS.find((item) => item === show) ?? "";
+export function AdminRegistrations({ query }: { query: PageQuery }) {
+  const initialQuick = QUICK_FILTERS.find((item) => item === queryText(query, "show")) ?? "";
   const { workspace, publicData } = useCarnivalAdmin();
   const router = useRouter();
   const now = useNow(60_000);
@@ -63,15 +54,16 @@ export function AdminRegistrations({
   const ago = (value: string) =>
     relativeTime(value, now, locale, t("time.justNow"));
   const [quick, setQuick] = useState<Quick | "">(initialQuick);
-  const [search, setSearch] = useState("");
-  const [sport, setSport] = useState(initialSport);
-  const [category, setCategory] = useState("");
-  const [review, setReview] = useState("");
-  const [payment, setPayment] = useState("");
-  const [entryStatus, setEntryStatus] = useState("");
-  const [eligibility, setEligibility] = useState("");
+  const [search, setSearch] = useState(queryText(query, "search"));
+  const [sport, setSport] = useState(queryText(query, "sport"));
+  const [category, setCategory] = useState(queryText(query, "category"));
+  const [review, setReview] = useState(queryText(query, "review"));
+  const [payment, setPayment] = useState(queryText(query, "payment"));
+  const [entryStatus, setEntryStatus] = useState(queryText(query, "entry"));
+  const [eligibility, setEligibility] = useState(queryText(query, "eligibility"));
   const [showMore, setShowMore] = useState(false);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(queryPage(query));
+  const drawCategory = queryText(query, "drawCategory");
 
   const registrations = workspace.registrations;
   const sports = publicData.sports;
@@ -121,6 +113,19 @@ export function AdminRegistrations({
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
+  const originHref = organizerHref("registrations", {
+    drawCategory,
+    sport,
+    category,
+    show: quick,
+    search,
+    review,
+    payment,
+    entry: entryStatus,
+    eligibility,
+    page: currentPage > 1 ? String(currentPage) : "",
+  });
+  const entryHref = (id: string) => registrationReviewHref(id, originHref);
 
   const withReset =
     <T,>(setter: (value: T) => void) =>

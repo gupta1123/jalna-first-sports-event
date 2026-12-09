@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import useSWR from "swr";
 import { Pencil, Printer, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/sheet";
 import { AthleteEditor, ReplaceAthleteFile } from "./athlete-editor";
 import { FilePreview, type FileKind } from "./document-preview";
+import { PageBackLink } from "./page-back-link";
 import { PaymentPanel } from "./payment-panel";
 import { Busy, Empty, ErrorPanel, StateBadge } from "./shared";
 
@@ -349,7 +349,6 @@ function EntryDetail({
 }
 
 export function MyRegistrations({ id }: { id?: string }) {
-  const router = useRouter();
   const me = useSWR("carnival-me", getCarnivalMe, carnivalSWRConfig);
   if (me.error)
     return (
@@ -374,12 +373,10 @@ export function MyRegistrations({ id }: { id?: string }) {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 no-print">
         {id ? (
-          <Link
-            className="text-sm underline underline-offset-4"
+          <PageBackLink
             href="/sports-fest/my-registrations"
-          >
-            All my registrations
-          </Link>
+            label="Back to my registrations"
+          />
         ) : (
           <h1 className="text-2xl font-semibold tracking-tight">
             My registrations
@@ -389,20 +386,6 @@ export function MyRegistrations({ id }: { id?: string }) {
           <Button variant="outline" onClick={refresh}>
             <RefreshCw className="size-4" />
             Refresh status
-          </Button>
-          <Button
-            onClick={() => {
-              try {
-                sessionStorage.removeItem(
-                  `jalna-sports-draft:${me.data?.account.id}`,
-                );
-              } catch {
-                /* New entry still works without storage. */
-              }
-              router.push("/sports-fest/register");
-            }}
-          >
-            Start a new entry
           </Button>
         </div>
       </div>
@@ -421,7 +404,7 @@ export function MyRegistrations({ id }: { id?: string }) {
           description="Your individual, doubles, and team entries will appear here after submission."
         >
           <Button asChild>
-            <Link href="/sports-fest/register">Register for a sport</Link>
+            <Link href="/sports-fest/sports">Explore sports &amp; categories</Link>
           </Button>
         </Empty>
       ) : (

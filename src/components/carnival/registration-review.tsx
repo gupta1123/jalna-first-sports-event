@@ -1,11 +1,14 @@
 "use client";
 
-import { Fragment, useState } from "react";
-import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Pencil, XCircle } from "lucide-react";
+import { Fragment, useRef, useState } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  Pencil,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   carnivalAction,
   errorMessage,
@@ -13,14 +16,20 @@ import {
   requestCarnival,
 } from "@/lib/carnival/api";
 import { ageOn, paymentOf, playerName, textValue } from "@/lib/carnival/model";
+import type { registrationReviewOrigin } from "@/lib/carnival/registration-navigation";
 import type { Athlete, JsonRecord } from "@/lib/carnival/types";
 import { AthleteEditor } from "./athlete-editor";
-import { EVENTS_ROOT, useCarnivalAdmin } from "./admin-context";
-import { DocumentReviewer, itemId, type ReviewItem } from "./document-reviewer";
-import { FilePreview, type FileKind } from "./document-preview";
-import { stageOf } from "./event-insights";
+import { RefreshWorkspaceButton, useCarnivalAdmin } from "./admin-context";
+import {
+  DocumentReviewer,
+  fileLabelKey,
+  itemId,
+  type ReviewItem,
+} from "./document-reviewer";
+import type { FileKind } from "./document-preview";
 import { ConfirmAction, Empty, StateBadge } from "./shared";
 import { useEventsT } from "./i18n";
+import { PageBackLink } from "./page-back-link";
 
 type ReviewAction = {
   action: string;
@@ -33,26 +42,26 @@ type ReviewAction = {
   removeAthlete?: string;
 };
 
-/** Every file of one entry that can be looked at, in reading order. */
-function reviewItems(athletes: Athlete[]): ReviewItem[] {
-  const items: ReviewItem[] = [];
-  for (const athlete of athletes) {
-    if (!athlete.athleteId) continue;
+function reviewItems(
+  athletes: Athlete[],
+  ageOf: (athlete: Athlete) => number | null,
+): ReviewItem[] {
+  return athletes.flatMap((athlete, index) => {
+    const items: ReviewItem[] = [];
     const add = (
       kind: FileKind,
       fileKey: string | undefined,
       status: string,
       reason?: string,
     ) => {
-      if (fileKey)
-        items.push({
-          id: itemId(athlete.athleteId, kind),
-          athlete,
-          kind,
-          fileKey,
-          status,
-          reason,
-        });
+      items.push({
+        id: itemId(athlete.athleteId || `roster-${index}`, kind),
+        athlete,
+        kind,
+        fileKey,
+        status: fileKey ? status : "missing",
+        reason,
+      });
     };
     add("photo", athlete.photo, "added");
     add(
@@ -61,34 +70,40 @@ function reviewItems(athletes: Athlete[]): ReviewItem[] {
       athlete.ageProofReview?.status || "pending",
       athlete.ageProofReview?.reason,
     );
-    add(
-      "guardian_consent",
-      athlete.guardianConsentKey,
-      athlete.guardianConsentReview?.status || "pending",
-      athlete.guardianConsentReview?.reason,
-    );
-  }
-  return items;
+    const age = ageOf(athlete);
+    if (athlete.guardianConsentKey || (age !== null && age < 18))
+      add(
+        "guardian_consent",
+        athlete.guardianConsentKey,
+        athlete.guardianConsentReview?.status || "pending",
+        athlete.guardianConsentReview?.reason,
+      );
+    return items;
+  });
 }
 
-export function RegistrationReview({ id }: { id: string }) {
+export function RegistrationReview({
+  id,
+  origin,
+}: {
+  id: string;
+  origin: ReturnType<typeof registrationReviewOrigin>;
+}) {
   const { workspace, publicData, refresh } = useCarnivalAdmin();
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [editing, setEditing] = useState<Athlete | null>(null);
   const [checking, setChecking] = useState(false);
   const [viewing, setViewing] = useState("");
+  const checklistHeading = useRef<HTMLHeadingElement>(null);
   const { t, status, date, money, eventLabel } = useEventsT();
+  const backLabel = t("review.backTo", { page: t(`nav.${origin.source}`) });
   const entry = workspace.registrations.find((r) => r.id === id);
   if (!entry)
     return (
-      <Empty
-        title={t("review.notFound")}
-        description={t("review.notFoundHint")}
-      >
-        <Button asChild variant="outline">
-          <Link href="/events/registrations">{t("review.all")}</Link>
-        </Button>
-      </Empty>
+      <div className="space-y-4">
+        <PageBackLink href={origin.href} label={backLabel} />
+        <Empty title={t("review.notFound")} description={t("review.notFoundHint")} />
+      </div>
     );
   const rule = publicData.sports
     .flatMap((s) => s.categories)
@@ -100,109 +115,93 @@ export function RegistrationReview({ id }: { id: string }) {
     ["rejected", "withdrawn", "cancelled"].includes(entry.registrationStatus);
   const hasDraw = workspace.brackets.some((b) => b.event === entry.event);
   const payment = paymentOf(entry);
-  const items = reviewItems(entry.athletes);
-  const byId = new Map(items.map((item) => [item.id, item]));
   const ageOf = (athlete: Athlete) =>
     ageOn(athlete.dob.slice(0, 10), referenceDate);
-
-  // What still stands between this entry and approval.
-  const checks = entry.athletes.flatMap((athlete) => {
-    const age = ageOf(athlete);
-    const name = playerName(athlete);
-    const out: { name: string; label: string; done: boolean }[] = [
-      { name, label: t("review.photo"), done: Boolean(athlete.photo) },
-      {
-        name,
-        label: t("col.ageProof"),
-        done: athlete.ageProofReview?.status === "accepted",
-      },
-    ];
-    if ((age !== null && age < 18) || athlete.guardianConsentKey)
-      out.push({
-        name,
-        label: t("col.guardianConsent"),
-        done: athlete.guardianConsentReview?.status === "accepted",
-      });
-    return out;
-  });
-  const waiting = checks.filter((check) => !check.done);
+  const items = reviewItems(entry.athletes, ageOf);
+  const viewable = items.filter(
+    (item) => item.athlete.athleteId && (!inactive || item.fileKey),
+  );
+  const waiting = items.filter(
+    (item) => !["accepted", "added"].includes(item.status),
+  );
+  const firstPending = waiting.find(
+    (item) =>
+      item.athlete.athleteId && item.fileKey && item.status !== "rejected",
+  );
   const readyToApprove = waiting.length === 0;
-  const queue = workspace.registrations
-    .filter((r) => r.id !== id && stageOf(r) === "review")
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  const nextEntry =
-    queue.find((r) => r.createdAt >= entry.createdAt) ?? queue[0];
 
-  const tile = (athlete: Athlete, kind: FileKind) => {
-    const key =
-      kind === "photo"
-        ? athlete.photo
-        : kind === "age_proof"
-          ? athlete.ageProofKey
-          : athlete.guardianConsentKey;
-    const item = byId.get(itemId(athlete.athleteId, kind));
-    const label = t(
-      kind === "photo"
-        ? "review.photo"
-        : kind === "age_proof"
-          ? "col.ageProof"
-          : "col.guardianConsent",
+  const documentRow = (item: ReviewItem, showAthlete = false) => {
+    const { kind, fileKey } = item;
+    const label = t(fileLabelKey[kind]);
+    const name = playerName(item.athlete);
+    const actionLabel = t(
+      !fileKey
+        ? "rv.addFile"
+        : kind === "photo" || inactive || item.status === "accepted"
+          ? "rv.view"
+          : "rv.review",
     );
     return (
-      <div key={kind} className="flex h-full items-start gap-3 rounded-lg border bg-muted/20 p-3">
-        <FilePreview
-          kind={kind}
-          fileKey={key}
-          label={label}
-          className="size-16 shrink-0"
-        />
-        <div className="flex min-h-16 min-w-0 flex-1 flex-col gap-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-medium">{label}</p>
-            {item && kind !== "photo" ? (
-              <StateBadge value={item.status} />
-            ) : (
-              <span className="text-xs text-muted-foreground">
-                {key ? t("rv.photoAdded") : t("rv.missing")}
-              </span>
+      <li
+        key={item.id}
+        className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5 text-sm"
+      >
+        <div className="min-w-0 flex-1 basis-32">
+          <p className="break-words">
+            <span className="font-medium">{label}</span>
+            {showAthlete && (
+              <span className="text-muted-foreground"> · {name}</span>
             )}
-          </div>
-          {item?.reason && (
-            <p className="text-sm text-destructive">{item.reason}</p>
+          </p>
+          {item.reason && (
+            <p className="break-words text-xs text-destructive">
+              {item.reason}
+            </p>
           )}
-          {item && (
-            <Button
-              className="mt-auto self-start"
-              size="sm"
-              variant={
-                kind !== "photo" && item.status === "pending"
-                  ? "default"
-                  : "outline"
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          {fileKey && kind !== "photo" ? (
+            <StateBadge value={item.status} />
+          ) : (
+            <span
+              className={
+                fileKey
+                  ? "text-xs text-muted-foreground"
+                  : "text-xs font-medium text-status-warn"
               }
+            >
+              {t(fileKey ? "rv.photoAdded" : "rv.missing")}
+            </span>
+          )}
+          {item.athlete.athleteId && (fileKey || !inactive) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-primary"
+              aria-label={`${actionLabel}: ${label} · ${name}`}
               onClick={() => setViewing(item.id)}
             >
-              {kind !== "photo" && !inactive ? t("rv.review") : t("rv.view")}
+              {actionLabel}
             </Button>
           )}
         </div>
-      </div>
+      </li>
     );
   };
 
   return (
-    <div className="space-y-5 pb-4">
-      <Link
-        href="/events/registrations"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" />
-        {t("review.all")}
-      </Link>
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-4 pb-4">
+      <nav className="flex flex-wrap items-center justify-between gap-x-3">
+        <PageBackLink href={origin.href} label={backLabel} />
+        <RefreshWorkspaceButton onRefresh={refresh} />
+      </nav>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b pb-3">
         <div className="min-w-0">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {entry.name || entry.athletes.map(playerName).join(" & ")}
-          </h2>
+          <h1 className="break-words text-2xl font-semibold tracking-tight">
+            {entry.name ||
+              entry.athletes.map(playerName).join(" & ") ||
+              entry.id}
+          </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {[
               entry.id,
@@ -213,12 +212,12 @@ export function RegistrationReview({ id }: { id: string }) {
               .join(" · ")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+          <span className="inline-flex items-center gap-1.5">
             <span className="text-muted-foreground">{t("review.review")}</span>
             <StateBadge value={entry.reviewStatus} />
           </span>
-          <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5">
             <span className="text-muted-foreground">{t("review.payment")}</span>
             <StateBadge value={entry.paymentStatus} />
             {payment.test &&
@@ -229,8 +228,10 @@ export function RegistrationReview({ id }: { id: string }) {
               )}
           </span>
           {inactive && (
-            <span className="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5">
-              <span className="text-muted-foreground">{t("rv.entryStatus")}</span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-muted-foreground">
+                {t("rv.entryStatus")}
+              </span>
               <StateBadge
                 value={
                   entry.reviewStatus === "rejected"
@@ -246,21 +247,255 @@ export function RegistrationReview({ id }: { id: string }) {
             </span>
           )}
         </div>
-      </div>
-      {hasDraw && (
-        <p className="rounded-md border p-3 text-sm text-muted-foreground">
-          {t("review.drawLock")}
-        </p>
-      )}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="gap-3">
-          <CardHeader>
-            <CardTitle className="text-base">{t("review.contact")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">{t("review.contact")}</dt>
-              <dd className="font-medium">
+      </header>
+      <div className="grid min-w-0 items-start gap-x-8 gap-y-5 xl:grid-cols-[minmax(0,2fr)_minmax(15rem,1fr)]">
+        <div className="min-w-0 space-y-4">
+          {!inactive && entry.reviewStatus !== "approved" && (
+            <section aria-labelledby="registration-checklist">
+              <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 pb-2">
+                <div>
+                  <h2
+                    id="registration-checklist"
+                    ref={checklistHeading}
+                    tabIndex={-1}
+                    className="font-semibold"
+                  >
+                    {t("rv.checklist")}
+                  </h2>
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {readyToApprove
+                      ? t("rv.ready")
+                      : t("rv.progress", {
+                          done: items.length - waiting.length,
+                          total: items.length,
+                        })}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {firstPending && (
+                    <Button
+                      size="sm"
+                      onClick={() => setViewing(firstPending.id)}
+                    >
+                      {t("rv.startReview")}
+                      <ArrowRight aria-hidden="true" className="size-4" />
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant={readyToApprove ? "default" : "ghost"}
+                    disabled={!readyToApprove}
+                    title={!readyToApprove ? t("rv.approveBlocked") : undefined}
+                    onClick={() =>
+                      setAction({
+                        action: "reviewRegistration",
+                        payload: { id, decision: "approve" },
+                        title: t("review.approveTitle"),
+                        description: t("review.approveDesc"),
+                        label: t("review.approveLabel"),
+                      })
+                    }
+                  >
+                    <CheckCircle2 aria-hidden="true" className="size-4" />
+                    {t("review.approveLabel")}
+                  </Button>
+                </div>
+              </div>
+              {waiting.length > 0 && (
+                <ul
+                  aria-labelledby="registration-checklist"
+                  className="divide-y border-y"
+                >
+                  {waiting.map((item) => documentRow(item, true))}
+                </ul>
+              )}
+            </section>
+          )}
+          <section aria-labelledby="registration-athletes">
+            <h2 id="registration-athletes" className="pb-2 font-semibold">
+              {t("athletes.title")}{" "}
+              <span className="ml-1 text-sm font-normal text-muted-foreground">
+                {entry.athletes.length}
+              </span>
+            </h2>
+            <div className="divide-y border-y">
+              {entry.athletes.map((athlete, index) => {
+                const age = ageOf(athlete);
+                return (
+                  <details key={athlete.athleteId || index} className="group">
+                    <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 py-1.5 text-sm [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1 break-words">
+                        <span className="font-medium">
+                          {playerName(athlete)}
+                        </span>
+                        {athlete.captain && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {t("field.captain")}
+                          </span>
+                        )}
+                        {athlete.substitute && (
+                          <span className="text-muted-foreground">
+                            {" "}
+                            · {t("field.substitute")}
+                          </span>
+                        )}
+                      </span>
+                      {age !== null && (
+                        <span className="text-muted-foreground">
+                          {t("rv.age", { age })}
+                        </span>
+                      )}
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-4 shrink-0 text-muted-foreground group-open:rotate-180"
+                      />
+                    </summary>
+                    <div className="space-y-3 pb-3">
+                      <div className="flex flex-wrap gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={inactive || !athlete.athleteId}
+                          onClick={() => setEditing(athlete)}
+                        >
+                          <Pencil className="size-4" />
+                          {t("review.edit")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={
+                            inactive ||
+                            !athlete.athleteId ||
+                            entry.athletes.length <= (rule?.rosterMin ?? 1)
+                          }
+                          title={
+                            entry.athletes.length <= (rule?.rosterMin ?? 1)
+                              ? t("review.removeDesc")
+                              : undefined
+                          }
+                          onClick={() =>
+                            setAction({
+                              action: "",
+                              payload: {},
+                              removeAthlete: athlete.athleteId,
+                              title: t("review.removeTitle", {
+                                name: playerName(athlete),
+                              }),
+                              description: t("review.removeDesc"),
+                              label: t("review.removeLabel"),
+                              destructive: true,
+                              reason: true,
+                            })
+                          }
+                        >
+                          {t("review.remove")}
+                        </Button>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {[
+                          {
+                            title: t("rv.athlete"),
+                            fields: [
+                              {
+                                label: t("field.dob"),
+                                value: athlete.dob
+                                  ? `${date(athlete.dob.slice(0, 10))}${age !== null ? ` (${t("rv.age", { age })})` : ""}`
+                                  : "",
+                              },
+                              {
+                                label: t("field.gender"),
+                                value: athlete.gender
+                                  ? status(athlete.gender)
+                                  : "",
+                              },
+                              {
+                                label: t("field.mobile"),
+                                value: athlete.mobile,
+                              },
+                              {
+                                label: t("field.school"),
+                                value: textValue(athlete.school, athlete.club),
+                              },
+                            ],
+                          },
+                          {
+                            title: t("rv.guardianEmergency"),
+                            fields: [
+                              {
+                                label: t("field.guardian"),
+                                value: textValue(athlete.guardianName),
+                              },
+                              {
+                                label: t("field.guardianMobile"),
+                                value: textValue(athlete.guardianMobile),
+                              },
+                              {
+                                label: t("field.emergency"),
+                                value: textValue(athlete.emergencyContact),
+                              },
+                              {
+                                label: t("rv.declaration"),
+                                value:
+                                  athlete.guardianConsent === true
+                                    ? t("review.consentRecorded")
+                                    : age !== null && age >= 18
+                                      ? t("review.consentAdult")
+                                      : t("review.consentCheck"),
+                              },
+                            ],
+                          },
+                        ].map((group) => (
+                          <div key={group.title} className="min-w-0">
+                            <h3 className="mb-1 text-sm font-medium">
+                              {group.title}
+                            </h3>
+                            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+                              {group.fields.map((field) => (
+                                <Fragment key={field.label}>
+                                  <dt className="text-muted-foreground">
+                                    {field.label}
+                                  </dt>
+                                  <dd
+                                    className={
+                                      field.value
+                                        ? "break-words"
+                                        : "text-muted-foreground"
+                                    }
+                                  >
+                                    {field.value || t("common.notProvided")}
+                                  </dd>
+                                </Fragment>
+                              ))}
+                            </dl>
+                          </div>
+                        ))}
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-medium">
+                          {t("rv.documents")}
+                        </h3>
+                        <ul aria-label={t("rv.documents")} className="divide-y">
+                          {items
+                            .filter((item) => item.athlete === athlete)
+                            .map((item) => documentRow(item))}
+                        </ul>
+                      </div>
+                    </div>
+                  </details>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-3 xl:border-l xl:pl-5">
+          <section>
+            <h2 className="mb-2 font-semibold">{t("review.contact")}</h2>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              <dt className="sr-only">{t("review.contact")}</dt>
+              <dd className="col-span-2 break-words font-medium">
                 {entry.contactName || t("common.notProvided")}
                 {entry.contactRelationship && (
                   <span className="font-normal text-muted-foreground">
@@ -270,7 +505,9 @@ export function RegistrationReview({ id }: { id: string }) {
                 )}
               </dd>
               <dt className="text-muted-foreground">{t("field.mobile")}</dt>
-              <dd>{entry.contactMobile || t("common.notProvided")}</dd>
+              <dd className="break-words">
+                {entry.contactMobile || t("common.notProvided")}
+              </dd>
               {entry.contactEmail && (
                 <>
                   <dt className="text-muted-foreground">{t("rv.email")}</dt>
@@ -278,19 +515,17 @@ export function RegistrationReview({ id }: { id: string }) {
                 </>
               )}
             </dl>
-          </CardContent>
-        </Card>
-        <Card className="gap-3">
-          <CardHeader>
-            <CardTitle className="text-base">{t("review.payment")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+          </section>
+          <section className="border-t pt-3">
+            <h2 className="mb-2 font-semibold">{t("review.payment")}</h2>
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
               <dt className="text-muted-foreground">{t("review.fee")}</dt>
               <dd className="font-medium">{money(entry.fee)}</dd>
               {(entry.fee > 0 || payment.reference) && (
                 <>
-                  <dt className="text-muted-foreground">{t("review.paymentRef")}</dt>
+                  <dt className="text-muted-foreground">
+                    {t("review.paymentRef")}
+                  </dt>
                   <dd className="break-all font-mono text-xs leading-5">
                     {payment.reference || t("common.notProvided")}
                   </dd>
@@ -300,13 +535,16 @@ export function RegistrationReview({ id }: { id: string }) {
                 <>
                   <dt className="sr-only">{t("review.payment")}</dt>
                   <dd className="col-span-2">
-                    {t("pay.refunded", { amount: money(payment.refundedAmount) })}
+                    {t("pay.refunded", {
+                      amount: money(payment.refundedAmount),
+                    })}
                   </dd>
                 </>
               )}
             </dl>
             {entry.paymentInfo && entry.fee > 0 && (
               <Button
+                className="mt-2"
                 variant="outline"
                 size="sm"
                 disabled={checking}
@@ -326,278 +564,60 @@ export function RegistrationReview({ id }: { id: string }) {
                 {t("pay.check")}
               </Button>
             )}
-          </CardContent>
-        </Card>
-      </div>
-      <div className="space-y-4">
-        {entry.athletes.map((athlete, index) => {
-          const age = ageOf(athlete);
-          return (
-            <Card key={athlete.athleteId || index}>
-              <CardHeader>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <CardTitle>
-                      {index + 1}. {playerName(athlete)}
-                    </CardTitle>
-                    {(athlete.captain === true ||
-                      athlete.substitute === true) && (
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        {[
-                          athlete.captain === true ? t("field.captain") : "",
-                          athlete.substitute === true
-                            ? t("field.substitute")
-                            : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={inactive || !athlete.athleteId}
-                      onClick={() => setEditing(athlete)}
-                    >
-                      <Pencil className="size-4" />
-                      {t("review.edit")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={
-                        inactive ||
-                        !athlete.athleteId ||
-                        entry.athletes.length <= (rule?.rosterMin ?? 1)
-                      }
-                      title={
-                        entry.athletes.length <= (rule?.rosterMin ?? 1)
-                          ? t("review.removeDesc")
-                          : undefined
-                      }
-                      onClick={() =>
-                        setAction({
-                          action: "",
-                          payload: {},
-                          removeAthlete: athlete.athleteId,
-                          title: t("review.removeTitle", {
-                            name: playerName(athlete),
-                          }),
-                          description: t("review.removeDesc"),
-                          label: t("review.removeLabel"),
-                          destructive: true,
-                          reason: true,
-                        })
-                      }
-                    >
-                      {t("review.remove")}
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="grid gap-4 lg:grid-cols-2">
-                  {[
-                    {
-                      title: t("rv.athlete"),
-                      fields: [
-                        {
-                          label: t("field.dob"),
-                          value: athlete.dob
-                            ? `${date(athlete.dob.slice(0, 10))}${age !== null ? ` (${t("rv.age", { age })})` : ""}`
-                            : "",
-                        },
-                        {
-                          label: t("field.gender"),
-                          value: athlete.gender ? status(athlete.gender) : "",
-                        },
-                        { label: t("field.mobile"), value: athlete.mobile },
-                        {
-                          label: t("field.school"),
-                          value: textValue(athlete.school, athlete.club),
-                        },
-                      ],
-                    },
-                    {
-                      title: t("rv.guardianEmergency"),
-                      fields: [
-                        {
-                          label: t("field.guardian"),
-                          value: textValue(athlete.guardianName),
-                        },
-                        {
-                          label: t("field.guardianMobile"),
-                          value: textValue(athlete.guardianMobile),
-                        },
-                        {
-                          label: t("field.emergency"),
-                          value: textValue(athlete.emergencyContact),
-                        },
-                        {
-                          label: t("rv.declaration"),
-                          value:
-                            athlete.guardianConsent === true
-                              ? t("review.consentRecorded")
-                              : age !== null && age >= 18
-                                ? t("review.consentAdult")
-                                : t("review.consentCheck"),
-                        },
-                      ],
-                    },
-                  ].map((group) => (
-                    <div key={group.title} className="rounded-lg border p-4">
-                      <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                        {group.title}
-                      </p>
-                      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-                        {group.fields.map((field) => (
-                          <Fragment key={field.label}>
-                            <dt className="text-muted-foreground">{field.label}</dt>
-                            <dd
-                              className={
-                                field.value ? "" : "text-muted-foreground"
-                              }
-                            >
-                              {field.value || t("common.notProvided")}
-                            </dd>
-                          </Fragment>
-                        ))}
-                      </dl>
-                    </div>
-                  ))}
-                </div>
-                <div>
-                  <p className="mb-2 text-sm font-medium">
-                    {t("rv.documents")}
-                  </p>
-                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                    {tile(athlete, "photo")}
-                    {tile(athlete, "age_proof")}
-                    {(athlete.guardianConsentKey ||
-                      (age !== null && age < 18)) &&
-                      tile(athlete, "guardian_consent")}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
-
-      {/* Decision bar: what is left, and the actions, always in reach. */}
-      <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background/95 px-4 py-3 shadow-lg backdrop-blur">
-        {!inactive && (
-          <div className="flex min-w-0 items-start gap-2 text-sm">
-            {entry.reviewStatus === "approved" || readyToApprove ? (
-              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-status-ok" />
-            ) : (
-              <CircleAlert className="mt-0.5 size-4 shrink-0 text-status-warn" />
-            )}
-            <div>
-              <p className="font-medium">
-                {entry.reviewStatus === "approved"
-                  ? status("approved")
-                  : readyToApprove
-                    ? t("rv.ready")
-                    : t("rv.progress", {
-                        done: checks.length - waiting.length,
-                        total: checks.length,
-                      })}
-              </p>
-              {entry.reviewStatus !== "approved" && !readyToApprove && (
-                <p className="text-muted-foreground">
-                  {t("rv.stillToCheck", {
-                    items: `${waiting
-                      .slice(0, 3)
-                      .map((check) =>
-                        entry.athletes.length > 1
-                          ? `${check.name}: ${check.label}`
-                          : check.label,
-                      )
-                      .join(", ")}${waiting.length > 3 ? "…" : ""}`,
-                  })}
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {nextEntry ? (
-            <Button asChild variant="ghost">
-              <Link href={`${EVENTS_ROOT}/registrations/${nextEntry.id}`}>
-                {t("rv.next")}
-                <ArrowRight className="size-4" />
-              </Link>
-            </Button>
-          ) : (
-            <span className="text-sm text-muted-foreground">
-              {t("rv.noNext")}
-            </span>
+          </section>
+          {hasDraw && (
+            <p className="text-sm text-muted-foreground">
+              {t("review.drawLock")}
+            </p>
           )}
-          <Button
-            variant="outline"
-            disabled={inactive || hasDraw}
-            onClick={() =>
-              setAction({
-                action: "withdraw",
-                payload: { id },
-                title: t("review.withdrawTitle"),
-                description: t("review.withdrawDesc"),
-                label: t("review.withdrawLabel"),
-                reason: true,
-                destructive: true,
-              })
-            }
-          >
-            {t("review.withdraw")}
-          </Button>
-          <Button
-            variant="outline"
-            disabled={inactive || entry.reviewStatus !== "pending_review"}
-            onClick={() =>
-              setAction({
-                action: "reviewRegistration",
-                payload: { id, decision: "reject" },
-                title: t("review.rejectTitle"),
-                description: t("review.rejectDesc"),
-                label: t("review.rejectLabel"),
-                reason: true,
-                destructive: true,
-              })
-            }
-          >
-            <XCircle className="size-4" />
-            {t("review.reject")}
-          </Button>
-          <Button
-            disabled={
-              inactive || entry.reviewStatus === "approved" || !readyToApprove
-            }
-            title={!readyToApprove ? t("rv.approveBlocked") : undefined}
-            onClick={() =>
-              setAction({
-                action: "reviewRegistration",
-                payload: { id, decision: "approve" },
-                title: t("review.approveTitle"),
-                description: t("review.approveDesc"),
-                label: t("review.approveLabel"),
-              })
-            }
-          >
-            <CheckCircle2 className="size-4" />
-            {t("review.approve")}
-          </Button>
-        </div>
+          <div className="flex flex-wrap items-center gap-1 border-t pt-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={inactive || hasDraw}
+              onClick={() =>
+                setAction({
+                  action: "withdraw",
+                  payload: { id },
+                  title: t("review.withdrawTitle"),
+                  description: t("review.withdrawDesc"),
+                  label: t("review.withdrawLabel"),
+                  reason: true,
+                  destructive: true,
+                })
+              }
+            >
+              {t("review.withdrawLabel")}
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={inactive || entry.reviewStatus !== "pending_review"}
+              onClick={() =>
+                setAction({
+                  action: "reviewRegistration",
+                  payload: { id, decision: "reject" },
+                  title: t("review.rejectTitle"),
+                  description: t("review.rejectDesc"),
+                  label: t("review.rejectLabel"),
+                  reason: true,
+                  destructive: true,
+                })
+              }
+            >
+              {t("review.rejectLabel")}
+            </Button>
+          </div>
+        </aside>
       </div>
 
-      {viewing && byId.has(viewing) && (
+      {viewable.some((item) => item.id === viewing) && (
         <DocumentReviewer
-          items={items}
+          items={viewable}
           activeId={viewing}
           onActive={setViewing}
           onClose={() => setViewing("")}
+          returnFocus={() => checklistHeading.current}
           registrationId={id}
           inactive={inactive}
           referenceDate={referenceDate}

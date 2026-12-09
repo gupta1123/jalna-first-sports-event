@@ -11,5 +11,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/events/:path*", "/sports-fest/register", "/sports-fest/my-registrations/:path*"],
+  matcher: ["/events/:path*", "/sports-fest/my-registrations/:path*"],
 };

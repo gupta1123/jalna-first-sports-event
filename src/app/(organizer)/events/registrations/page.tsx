@@ -1,10 +1,11 @@
 import { AdminRegistrations } from "@/components/carnival/admin-registrations";
+import type { PageQuery } from "@/lib/carnival/registration-navigation";
 
 export default async function SportsFestRegistrationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ show?: string; sport?: string }>;
+  searchParams: Promise<PageQuery>;
 }) {
-  const { show = "", sport = "" } = await searchParams;
-  return <AdminRegistrations key={`${show}|${sport}`} show={show} initialSport={sport} />;
+  const query = await searchParams;
+  return <AdminRegistrations key={JSON.stringify(query)} query={query} />;
 }

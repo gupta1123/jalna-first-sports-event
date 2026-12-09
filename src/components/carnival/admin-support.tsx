@@ -32,6 +32,7 @@ import {
   textValue,
 } from "@/lib/carnival/model";
 import type { JsonRecord } from "@/lib/carnival/types";
+import { organizerHref, queryPage, queryText, registrationReviewHref, type PageQuery } from "@/lib/carnival/registration-navigation";
 import {
   Busy,
   Empty,
@@ -307,12 +308,15 @@ export function AdminAudit() {
   );
 }
 
-export function AdminAthletes() {
+export function AdminAthletes({ query }: { query: PageQuery }) {
   const { publicData } = useCarnivalAdmin();
-  const [search, setSearch] = useState("");
-  const [sport, setSport] = useState("");
-  const [documentStatus, setDocumentStatus] = useState("");
-  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(queryText(query, "search"));
+  const [sport, setSport] = useState(queryText(query, "sport"));
+  const [documentStatus, setDocumentStatus] = useState(queryText(query, "ageProofStatus"));
+  const [page, setPage] = useState(queryPage(query));
+  const originHref = organizerHref("athletes", {
+    search, sport, ageProofStatus: documentStatus, page: page > 1 ? String(page) : "",
+  });
   const { t, status, content, eventLabel } = useEventsT();
   const data = useSWR(
     ["carnival-athletes", search, sport, documentStatus, page],
@@ -420,7 +424,7 @@ export function AdminAthletes() {
                           {id ? (
                             <Link
                               className="underline underline-offset-4"
-                              href={`/events/registrations/${encodeURIComponent(id)}`}
+                              href={registrationReviewHref(id, originHref)}
                             >
                               {id}
                             </Link>

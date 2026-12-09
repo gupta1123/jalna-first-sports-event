@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -30,13 +30,12 @@ import { FilePreview, type FileKind } from "./document-preview";
 import { StateBadge } from "./shared";
 import { useEventsT } from "./i18n";
 
-/** One file an organizer can look at: a photo or a document of one athlete. */
+/** One photo or document on an athlete's checklist. */
 export type ReviewItem = {
   id: string;
   athlete: Athlete;
   kind: FileKind;
-  fileKey: string;
-  /** accepted | rejected | pending for documents. A photo has no review. */
+  fileKey?: string;
   status: string;
   reason?: string;
 };
@@ -44,11 +43,18 @@ export type ReviewItem = {
 export const itemId = (athleteId: string, kind: FileKind) =>
   `${athleteId}:${kind}`;
 
+export const fileLabelKey: Record<FileKind, string> = {
+  photo: "review.photo",
+  age_proof: "col.ageProof",
+  guardian_consent: "col.guardianConsent",
+};
+
 export function DocumentReviewer({
   items,
   activeId,
   onActive,
   onClose,
+  returnFocus,
   registrationId,
   inactive,
   referenceDate,
@@ -60,6 +66,7 @@ export function DocumentReviewer({
   activeId: string;
   onActive: (id: string) => void;
   onClose: () => void;
+  returnFocus: () => HTMLElement | null;
   registrationId: string;
   inactive: boolean;
   referenceDate: string;
@@ -72,6 +79,7 @@ export function DocumentReviewer({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const title = useRef<HTMLHeadingElement>(null);
   const index = Math.max(
     0,
     items.findIndex((item) => item.id === activeId),
@@ -80,13 +88,12 @@ export function DocumentReviewer({
   if (!item) return null;
   const { athlete } = item;
   const isPhoto = item.kind === "photo";
-  const label = t(
-    isPhoto
-      ? "review.photo"
-      : item.kind === "age_proof"
-        ? "col.ageProof"
-        : "col.guardianConsent",
-  );
+  const label = t(fileLabelKey[item.kind]);
+  const replaceKind = {
+    age_proof: "age-proof",
+    guardian_consent: "guardian-consent",
+    photo: "photo",
+  } as const;
   const age = ageOn(athlete.dob.slice(0, 10), referenceDate);
   const hasMin = typeof minAge === "number";
   const hasMax = typeof maxAge === "number";
@@ -109,14 +116,16 @@ export function DocumentReviewer({
           range,
         });
 
-  const go = (next: number) => {
+  const showItem = (id: string) => {
     setRejecting(false);
     setReason("");
     setError("");
-    onActive(items[(next + items.length) % items.length].id);
+    onActive(id);
+    title.current?.focus();
   };
+  const go = (next: number) => showItem(items[(next + items.length) % items.length].id);
   const decide = async (accepted: boolean) => {
-    if (busy || (!accepted && !reason.trim())) return;
+    if (!item.fileKey || busy || (!accepted && !reason.trim())) return;
     setBusy(true);
     setError("");
     try {
@@ -133,6 +142,7 @@ export function DocumentReviewer({
       const waiting = items.filter(
         (other) =>
           other.id !== item.id &&
+          other.fileKey &&
           other.kind !== "photo" &&
           other.status !== "accepted" &&
           other.status !== "rejected",
@@ -141,7 +151,8 @@ export function DocumentReviewer({
         waiting.find((other) => items.indexOf(other) > index) ?? waiting[0];
       setRejecting(false);
       setReason("");
-      if (after) onActive(after.id);
+      if (after) showItem(after.id);
+      else if (accepted) onClose();
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -151,14 +162,23 @@ export function DocumentReviewer({
 
   return (
     <Sheet open onOpenChange={(open) => !open && !busy && onClose()}>
-      <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-xl">
+      <SheetContent
+        className="flex w-full flex-col gap-0 overflow-y-auto sm:max-w-xl"
+        onCloseAutoFocus={(event) => {
+          const target = returnFocus();
+          if (target) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
+      >
         <SheetHeader className="space-y-1 border-b pr-12">
           <p className="text-xs text-muted-foreground">
             {t("rv.panelOf", { n: index + 1, total: items.length })}
           </p>
-          <SheetTitle className="flex flex-wrap items-center gap-2">
+          <SheetTitle ref={title} tabIndex={-1} className="flex flex-wrap items-center gap-2">
             {playerName(athlete)} · {label}
-            {!isPhoto && <StateBadge value={item.status} />}
+            {item.fileKey && !isPhoto && <StateBadge value={item.status} />}
           </SheetTitle>
           <SheetDescription className="sr-only">
             {label} · {playerName(athlete)}
@@ -166,23 +186,29 @@ export function DocumentReviewer({
         </SheetHeader>
 
         <div className="space-y-4 p-4">
-          <FilePreview
-            key={item.id + item.fileKey}
-            kind={item.kind}
-            fileKey={item.fileKey}
-            label={`${label} · ${playerName(athlete)}`}
-            fit="contain"
-            className="h-[min(55vh,28rem)] w-full"
-          />
-          <a
-            href={privateFileUrl(item.kind, item.fileKey)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4"
-          >
-            <ExternalLink className="size-3.5" />
-            {t("rv.openFile")}
-          </a>
+          {item.fileKey ? (
+            <>
+              <FilePreview
+                key={item.id + item.fileKey}
+                kind={item.kind}
+                fileKey={item.fileKey}
+                label={`${label} · ${playerName(athlete)}`}
+                fit="contain"
+                className="h-[min(46dvh,25rem)] w-full"
+              />
+              <a
+                href={privateFileUrl(item.kind, item.fileKey)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-sm underline underline-offset-4"
+              >
+                <ExternalLink className="size-3.5" />
+                {t("rv.openFile")}
+              </a>
+            </>
+          ) : (
+            <p className="text-sm font-medium text-status-warn">{t("rv.missing")}</p>
+          )}
 
           <dl className="grid gap-3 rounded-lg border p-3 text-sm sm:grid-cols-2">
             <div>
@@ -226,7 +252,7 @@ export function DocumentReviewer({
             <p className="text-sm text-destructive">{item.reason}</p>
           )}
 
-          {isPhoto ? (
+          {item.fileKey && (isPhoto ? (
             <p className="text-sm text-muted-foreground">{t("rv.photoNote")}</p>
           ) : (
             !inactive && (
@@ -284,15 +310,25 @@ export function DocumentReviewer({
                 )}
               </div>
             )
-          )}
+          ))}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
 
-          {!inactive && athlete.athleteId && (
-            <details className="rounded-lg border p-3">
+          {!inactive && athlete.athleteId && !item.fileKey && (
+            <ReplaceAthleteFile
+              key={item.id}
+              athlete={athlete}
+              registrationId={registrationId}
+              kind={replaceKind[item.kind]}
+              admin
+              onSaved={refresh}
+            />
+          )}
+          {!inactive && athlete.athleteId && item.fileKey && (
+            <details key={item.id} className="rounded-lg border p-3">
               <summary className="cursor-pointer text-sm">
                 {t("rv.replace")}
               </summary>
@@ -300,13 +336,7 @@ export function DocumentReviewer({
                 <ReplaceAthleteFile
                   athlete={athlete}
                   registrationId={registrationId}
-                  kind={
-                    isPhoto
-                      ? "photo"
-                      : item.kind === "age_proof"
-                        ? "age-proof"
-                        : "guardian-consent"
-                  }
+                  kind={replaceKind[item.kind]}
                   admin
                   onSaved={refresh}
                 />
@@ -317,11 +347,11 @@ export function DocumentReviewer({
 
         {items.length > 1 && (
           <div className="mt-auto flex items-center justify-between gap-2 border-t p-4">
-            <Button variant="outline" onClick={() => go(index - 1)}>
+            <Button variant="outline" disabled={busy} onClick={() => go(index - 1)}>
               <ArrowLeft className="size-4" />
               {t("rv.prev")}
             </Button>
-            <Button variant="outline" onClick={() => go(index + 1)}>
+            <Button variant="outline" disabled={busy} onClick={() => go(index + 1)}>
               {t("rv.nextDoc")}
               <ArrowRight className="size-4" />
             </Button>

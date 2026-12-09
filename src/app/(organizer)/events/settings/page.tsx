@@ -1,5 +1,10 @@
-import { AdminSettings } from "@/components/carnival/admin-settings";
+import { AdminSettings, SettingsPublicPages } from "@/components/carnival/admin-settings";
 
 export default function SportsFestSettingsPage() {
-  return <AdminSettings />;
+  return (
+    <div className="space-y-5">
+      <SettingsPublicPages />
+      <AdminSettings />
+    </div>
+  );
 }

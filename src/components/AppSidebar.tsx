@@ -6,9 +6,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import useSWR from "swr";
-import { BookOpen, CalendarDays, ClipboardList, Home, History, LayoutDashboard, LogIn, LogOut, Settings, ShieldCheck, SlidersHorizontal, Swords, Trophy, UserPlus, Users, type LucideIcon } from "lucide-react";
+import { BookOpen, CalendarDays, ClipboardList, Home, History, LayoutDashboard, LogIn, LogOut, Settings, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { carnivalSWRConfig, getAdminWorkspace, getCarnivalMe } from "@/lib/carnival/api";
 import { stageOf } from "@/components/carnival/event-insights";
 import { useEventsT } from "@/components/carnival/i18n";
@@ -31,10 +31,6 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
     { href: "/sports-fest/schedule", label: "Schedule", icon: CalendarDays },
     { href: "/sports-fest/draws", label: "Fixtures & results", icon: Swords },
   ];
-  const participant: Item[] = [
-    { href: "/sports-fest/register", label: "Register", icon: UserPlus },
-    { href: "/sports-fest/my-registrations", label: "My registrations", icon: ClipboardList },
-  ];
   const organizer: Item[] = [
     { href: "/events", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
     { href: "/events/registrations", label: t("nav.registrations"), icon: ClipboardList, count: needsReview || undefined },
@@ -45,11 +41,8 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
     { href: "/events/audit", label: t("nav.activity"), icon: History },
     { href: "/events/settings", label: t("nav.settings"), icon: Settings },
   ];
-  const groups = [
-    { title: "Sports Fest", items: event },
-    { title: "My entries", items: participant },
-    ...(me?.admin ? [{ title: "Organizer desk", items: organizer }] : []),
-  ];
+  const inOrganizerWorkspace = me?.admin ?? (pathname === "/events" || pathname.startsWith("/events/"));
+  const items = inOrganizerWorkspace ? organizer : event;
   const isActive = (item: Item) => pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
 
   return (
@@ -58,7 +51,7 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
-              <Link href="/sports-fest">
+              <Link href={items[0].href}>
                 <Image src="/MyJalna.png" alt="Jalna First" width={32} height={32} className="rounded-lg object-contain" />
                 <span className="grid text-left leading-tight">
                   <span className="font-semibold">Jalna First</span>
@@ -70,26 +63,23 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {groups.map((group) => (
-          <SidebarGroup key={group.title}>
-            <SidebarGroupLabel>{group.title}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {group.items.map((item) => (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
-                      <Link href={item.href}>
-                        <item.icon className="size-4" />
-                        <span>{item.label}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                    {item.count !== undefined && <SidebarMenuBadge>{item.count}</SidebarMenuBadge>}
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
-        ))}
+        <SidebarGroup>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {items.map((item) => (
+                <SidebarMenuItem key={item.href}>
+                  <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
+                    <Link href={item.href}>
+                      <item.icon className="size-4" />
+                      <span>{item.label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                  {item.count !== undefined && <SidebarMenuBadge>{item.count}</SidebarMenuBadge>}
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="border-t p-3">
         {me?.account && (
