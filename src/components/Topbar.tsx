@@ -41,7 +41,7 @@ export function Topbar() {
     : section === "audit" ? t("nav.activity")
     : t(`nav.${section}`);
   return (
-    <header className="flex flex-wrap items-center gap-3 border-b bg-background/80 px-4 py-2 backdrop-blur">
+    <header className="flex flex-wrap items-center gap-1.5 border-b bg-background/80 px-3 py-2 sm:gap-3 sm:px-4 backdrop-blur">
       <SidebarTrigger className="md:hidden" />
       <div className="flex min-w-0 flex-1 items-center gap-2">
         {detail && (
@@ -57,14 +57,14 @@ export function Topbar() {
           <h1 className="truncate text-lg font-semibold">{organizerTitle}</h1>
         ) : (
           <>
-            <p className="text-sm font-semibold">{tr(lang, "sidebar.nav.participantPortal")}</p>
-            <p className="text-xs text-muted-foreground">Jalna First Sports Event</p>
+            <p className="hidden truncate text-sm font-semibold sm:block">{tr(lang, "sidebar.nav.participantPortal")}</p>
+            <p className="hidden truncate text-xs text-muted-foreground md:block">Jalna First Sports Event</p>
           </>
         )}
       </div>
-      <div className="flex items-center gap-1" aria-label="Language">
+      <div className="flex items-center sm:gap-1" aria-label="Language">
         {(["en", "hi", "mr"] as const).map((code) => (
-          <Button key={code} size="sm" variant={lang === code ? "secondary" : "ghost"} onClick={() => setLang(code)} aria-label={tr(lang, `lang.${code}`)} aria-pressed={lang === code}>
+          <Button key={code} size="sm" className="px-2 sm:px-3" variant={lang === code ? "secondary" : "ghost"} onClick={() => setLang(code)} aria-label={tr(lang, `lang.${code}`)} aria-pressed={lang === code}>
             {code.toUpperCase()}
           </Button>
         ))}

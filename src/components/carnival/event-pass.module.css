@@ -1,0 +1,119 @@
+/* A match ticket: the countdown on the pass, the event dates on the tear-off stub. */
+.pass {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.9rem;
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+.face {
+  position: relative;
+  padding: 0.625rem 0.75rem 0.75rem;
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+/* Running-track lanes, faint, in the top corner. */
+.court {
+  position: absolute;
+  top: -1.6rem;
+  right: -3.5rem;
+  width: 10rem;
+  height: 5.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.stage {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.live {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px color-mix(in oklab, currentColor 30%, transparent);
+}
+
+.digits {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+}
+
+.digit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0 0.25rem;
+  border-radius: 0.5rem;
+  background: var(--card);
+  line-height: 1.1;
+}
+
+.digit b {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.digit span {
+  font-size: 0.625rem;
+  opacity: 0.75;
+}
+
+/* How much of the current wait has passed, as segments so it never reads as a slider. */
+.track {
+  height: 5px;
+  margin-top: 0.6rem;
+  background: color-mix(in oklab, currentColor 22%, transparent);
+  mask-image: repeating-linear-gradient(90deg, #000 0 calc(100% / 20 - 2px), transparent 0 calc(100% / 20));
+}
+
+.run {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.tear {
+  position: relative;
+  border-top: 1.5px dashed var(--border);
+}
+
+.tear::before,
+.tear::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--sidebar);
+}
+
+.tear::before {
+  left: -7px;
+}
+
+.tear::after {
+  right: -7px;
+}
+
+.stub {
+  padding: 0.55rem 0.75rem 0.6rem;
+  line-height: 1.25;
+}

@@ -1,0 +1,107 @@
+/* The result panel. Only the accent colours it, like the rest of the organizer pages. */
+.mark {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+}
+
+.mark svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.mark :global([data-fill]) {
+  fill: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+
+.side {
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  padding: 0.75rem;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.side[data-won="true"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.who {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 8rem;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.5rem;
+  text-align: left;
+  outline: none;
+}
+
+button.who {
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+button.who:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.dot {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex: none;
+  place-items: center;
+  border: 1.5px dashed var(--border);
+  border-radius: 999px;
+}
+
+button.who .dot {
+  border-color: color-mix(in oklab, var(--foreground) 35%, transparent);
+}
+
+.side[data-won="true"] .dot {
+  border: 1.5px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.score {
+  height: 2.75rem;
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.cell input {
+  width: 100%;
+  padding-inline: 0.25rem;
+  color: var(--foreground);
+}
+
+.chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 10%, transparent);
+  font-weight: 600;
+}

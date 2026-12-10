@@ -40,8 +40,7 @@ import {
 } from "./event-insights";
 import { downloadCsv, Empty, NativeSelect } from "./shared";
 import { useEventsT } from "./i18n";
-
-const PAGE_SIZE = 20;
+import { useFitRows } from "./use-fit-rows";
 
 const entryTitle = (r: CarnivalRegistration) =>
   r.name || r.athletes.map(playerName).join(" & ") || r.id;
@@ -65,6 +64,8 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
   const [showMore, setShowMore] = useState(false);
   const [page, setPage] = useState(queryPage(query));
   const drawCategory = queryText(query, "drawCategory");
+  // As many entries as the screen holds: table rows on a wide screen, cards on a phone.
+  const pageSize = useFitRows({ row: 61, other: 250, phoneRow: 104, phoneOther: 270 }) || 10;
 
   const registrations = workspace.registrations;
   const sports = publicData.sports;
@@ -108,11 +109,11 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
     entryStatus,
     eligibility,
   ]);
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
   );
   const originHref = organizerHref("registrations", {
     drawCategory,

@@ -1,26 +1,23 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import useSWR from "swr";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { carnivalSWRConfig, getCarnivalMe, getPublicCarnival } from "@/lib/carnival/api";
-import { playerName, textValue } from "@/lib/carnival/model";
+import { playerName } from "@/lib/carnival/model";
 import { organizerHref, reviewQueueHref } from "@/lib/carnival/registration-navigation";
 import { istDay } from "@/lib/carnival/flow";
 import { drawMatches, type DrawMatch } from "@/lib/carnival/draws";
-import { myFixture } from "@/lib/carnival/my-fixtures";
-import type { CarnivalRegistration, CategoryRule, JsonRecord } from "@/lib/carnival/types";
+import type { CategoryRule } from "@/lib/carnival/types";
 import { cn } from "@/lib/utils";
 import { useCarnivalAdmin } from "./admin-context";
-import { BracketView, useMatchLabels } from "./draw-bracket";
+import { BracketView } from "./draw-bracket";
 import { DrawManager } from "./draw-manager";
 import { scoringFor } from "@/lib/carnival/scoring";
 import { ResultPanel } from "./draw-result";
 import { drawBlocker, drawEntrants, drawReadiness, drawStatus, hasTimetable, playableCount, resultCount, type DrawStatus } from "./draw-state";
 import { useEventsT } from "./i18n";
-import { Busy, Empty, ErrorPanel, Field, NativeSelect, StateBadge } from "./shared";
+import { Empty, StateBadge } from "./shared";
 
 const STYLES: Record<DrawStatus, string> = {
   published: "border-status-ok/30 bg-status-ok/10 text-status-ok",
@@ -167,7 +164,7 @@ export function AdminDraws({ initialCategory }: { initialCategory: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <Tag status={status} />
                 <span className="text-sm text-muted-foreground">
-                  {bracket ? t("draws.progress", { played, total: playableCount(matches) }) : t("draws.counts", { ...readiness })}
+                  {bracket ? `${t("draws.inDraw", { count: matches.filter((m) => m.round === 0).flatMap((m) => [m.a, m.b]).filter((e) => e.id).length })} · ${t("draws.progress", { played, total: playableCount(matches) })}` : t("draws.counts", { ...readiness })}
                 </span>
               </div>
             }
@@ -226,148 +223,9 @@ export function AdminDraws({ initialCategory }: { initialCategory: string }) {
       </div>
 
       {selected && bracket && (
-        <ResultPanel key={`${event}-${selected.round}-${selected.match}`} event={event} scoring={scoringFor(workspace.catalog?.find((s) => s.name === sportName))} bestOf={typeof bracket.bestOf === "number" ? bracket.bestOf : undefined} matches={matches} match={selected} refresh={refresh} onClose={() => setSelected(null)} />
+        <ResultPanel key={`${event}-${selected.round}-${selected.match}`} event={event} scoring={scoringFor(workspace.catalog?.find((s) => s.name === sportName) ?? { name: sportName })} bestOf={typeof bracket.bestOf === "number" ? bracket.bestOf : undefined} matches={matches} match={selected} refresh={refresh} onClose={() => setSelected(null)} />
       )}
 
-    </div>
-  );
-}
-
-const activeEntry = (entry: CarnivalRegistration) =>
-  entry.reviewStatus !== "rejected" &&
-  !["withdrawn", "rejected", "cancelled", "expired"].includes(entry.registrationStatus);
-
-/** One of the person's entries, and what is happening to it in its category's draw. */
-function MyFixtureCard({ entry, draw, onView }: { entry: CarnivalRegistration; draw?: JsonRecord; onView: () => void }) {
-  const { t, eventLabel } = useEventsT();
-  const labels = useMatchLabels(true);
-  const title = entry.name || entry.athletes.map(playerName).join(" & ") || entry.id;
-  let body: ReactNode;
-  if (!draw) body = <p className="text-sm text-muted-foreground">{t("public.notPublished")}</p>;
-  else {
-    const matches = drawMatches(draw);
-    const fixture = myFixture(matches, new Set([entry.id]));
-    const round = fixture.status === "none" ? "" : labels.round(fixture.round, fixture.totalRounds);
-    if (fixture.status === "none") body = <p className="text-sm text-muted-foreground">{t("public.notIn")}</p>;
-    else if (fixture.status === "upcoming" && fixture.match)
-      body = (
-        <div className="space-y-1 text-sm">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("public.next")} · {round}</p>
-          <p className="text-base font-semibold">{labels.when(fixture.match)}</p>
-          <p>{fixture.opponent ? t("public.vs", { name: fixture.opponent }) : t("public.opponentTbd")}</p>
-        </div>
-      );
-    else if (fixture.status === "waiting")
-      body = (
-        <div className="space-y-1 text-sm">
-          {fixture.hadBye && <p>{t("public.bye")}</p>}
-          <p className="text-muted-foreground">{t("public.waiting", { round })}</p>
-        </div>
-      );
-    else if (fixture.status === "champion") body = <p className="text-sm font-medium">{t("public.won")}</p>;
-    else body = <p className="text-sm text-muted-foreground">{t("public.out", { round })}</p>;
-  }
-  return (
-    <li className="flex flex-col justify-between gap-3 rounded-lg border p-4">
-      <div className="space-y-3">
-        <div>
-          <p className="font-medium">{title}</p>
-          <p className="text-xs text-muted-foreground">{eventLabel(entry.event)}</p>
-        </div>
-        {body}
-      </div>
-      {draw && (
-        <Button variant="outline" size="sm" className="self-start" onClick={onView}>
-          {t("public.view")}
-        </Button>
-      )}
-    </li>
-  );
-}
-
-export function PublicDraws() {
-  const info = useSWR("carnival-public", getPublicCarnival, carnivalSWRConfig);
-  const me = useSWR("carnival-me", getCarnivalMe, carnivalSWRConfig);
-  const [event, setEvent] = useState("");
-  const bracketAnchor = useRef<HTMLDivElement>(null);
-  const { t, eventLabel } = useEventsT();
-  if (info.error) return <ErrorPanel error={info.error} retry={() => info.mutate()} />;
-  if (!info.data) return <Busy />;
-  // The public endpoint supplies published draws only. Never load organizer data here.
-  const draws = info.data.draws ?? [];
-  const drawOf = (name: string) => draws.find((draw) => textValue(draw.event) === name);
-  // Entries with something to do come first: a match to play, then one waiting, then the rest.
-  const rank = (entry: CarnivalRegistration) => {
-    const draw = drawOf(entry.event);
-    if (!draw) return 4;
-    const status = myFixture(drawMatches(draw), new Set([entry.id])).status;
-    return { upcoming: 0, waiting: 1, champion: 2, out: 3, none: 5 }[status];
-  };
-  const mine = (me.data?.registrations ?? []).filter(activeEntry).sort((a, b) => rank(a) - rank(b));
-  const mineEvents = new Set(mine.map((entry) => entry.event));
-  const drawFor = drawOf;
-  // Opens on a draw the person is actually in, then on their category, then on the first draw.
-  const playing = mine.find((entry) => rank(entry) <= 3);
-  const selected =
-    draws.find((draw) => draw.event === event) ??
-    draws.find((draw) => draw.event === playing?.event) ??
-    draws.find((draw) => mineEvents.has(textValue(draw.event))) ??
-    draws[0];
-  const mineHere = new Set(mine.filter((entry) => selected && entry.event === textValue(selected.event)).map((entry) => entry.id));
-  const show = (name: string) => {
-    setEvent(name);
-    requestAnimationFrame(() => bracketAnchor.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  };
-  return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">{t("public.eyebrow")}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">{t("public.title")}</h1>
-        <p className="mt-3 text-sm text-muted-foreground">{t("public.hint")}</p>
-      </div>
-
-      {me.data && (
-        <section className="space-y-3" aria-labelledby="my-fixtures">
-          <h2 id="my-fixtures" className="text-lg font-semibold">{t("public.yours")}</h2>
-          {mine.length ? (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {mine.map((entry) => (
-                <MyFixtureCard key={entry.id} entry={entry} draw={drawFor(entry.event)} onView={() => show(entry.event)} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("public.noEntries")}</p>
-          )}
-        </section>
-      )}
-
-      <details className="rounded-lg border p-4">
-        <summary className="cursor-pointer text-sm font-medium">{t("public.howTitle")}</summary>
-        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          {[1, 2, 3, 4, 5].map((n) => <li key={n}>{t(`public.how${n}`)}</li>)}
-        </ul>
-      </details>
-
-      <div ref={bracketAnchor} className="scroll-mt-20 space-y-4">
-        {draws.length ? (
-          <>
-            <div className="max-w-md">
-              <Field label={t("common.category")}>
-                <NativeSelect label={t("public.categoryAria")} value={textValue(selected.event)} onChange={setEvent}>
-                  {draws.map((draw, index) => (
-                    <option key={index} value={textValue(draw.event)}>
-                      {mineEvents.has(textValue(draw.event)) ? t("public.yourCategory", { name: eventLabel(textValue(draw.event)) }) : eventLabel(textValue(draw.event))}
-                    </option>
-                  ))}
-                </NativeSelect>
-              </Field>
-            </div>
-            <BracketView bracket={selected} mine={mineHere} forParticipants />
-          </>
-        ) : (
-          <Empty title={t("public.none")} description={t("public.noneHint")} />
-        )}
-      </div>
     </div>
   );
 }

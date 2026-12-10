@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import useSWR from "swr";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -19,10 +18,7 @@ import {
 import {
   carnivalAction,
   carnivalSWRConfig,
-  errorMessage,
-  getRegistrationPolicy,
   requestCarnival,
-  uploadCarnivalFile,
 } from "@/lib/carnival/api";
 import {
   normalizeAthlete,
@@ -37,276 +33,12 @@ import {
   Busy,
   Empty,
   ErrorPanel,
-  Field,
   NativeSelect,
   StateBadge,
 } from "./shared";
 import { useCarnivalAdmin } from "./admin-context";
 import { useEventsT } from "./i18n";
-
-export function AdminPolicy() {
-  const policy = useSWR(
-    "carnival-policy",
-    getRegistrationPolicy,
-    carnivalSWRConfig,
-  );
-  const [file, setFile] = useState<File | null>(null);
-  const [version, setVersion] = useState("");
-  const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [inputKey, setInputKey] = useState(0);
-  const { t } = useEventsT();
-  if (policy.error)
-    return <ErrorPanel error={policy.error} retry={() => policy.mutate()} />;
-  if (!policy.data) return <Busy />;
-  return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("policy.current")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="break-all font-mono text-sm">
-            {policy.data.consentPolicyVersion}
-          </p>
-          {policy.data.policyDocument ? (
-            <>
-              <p className="text-sm text-muted-foreground">
-                {policy.data.policyDocument.fileName} ·{" "}
-                {Math.ceil(policy.data.policyDocument.size / 1024)} KB
-              </p>
-              <Button asChild variant="outline">
-                <a
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href="/api/carnival/v1/registration-policy/document"
-                >
-                  {t("policy.read")}
-                </a>
-              </Button>
-            </>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t("policy.none")}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("policy.upload")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="space-y-4"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              if (!file || busy) return;
-              if (
-                file.size > 8 * 1024 * 1024 ||
-                file.type !== "application/pdf"
-              ) {
-                setError(t("policy.errFile"));
-                return;
-              }
-              setBusy(true);
-              setError("");
-              try {
-                await uploadCarnivalFile(
-                  "registration-policy",
-                  file,
-                  { version: version.trim(), reason: reason.trim() },
-                  "PUT",
-                );
-                await policy.mutate();
-                setFile(null);
-                setVersion("");
-                setReason("");
-                setInputKey(inputKey + 1);
-                toast.success(t("policy.activated"));
-              } catch (err) {
-                setError(errorMessage(err));
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <Field label={t("policy.pdf")} required hint={t("policy.pdfHint")}>
-              <Input
-                key={inputKey}
-                type="file"
-                accept="application/pdf"
-                required
-                disabled={busy}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            </Field>
-            <Field label={t("policy.version")} required>
-              <Input
-                maxLength={100}
-                required
-                value={version}
-                onChange={(e) => setVersion(e.target.value)}
-                disabled={busy}
-                placeholder={t("policy.versionPlaceholder")}
-              />
-            </Field>
-            <Field label={t("policy.reason")} required>
-              <Textarea
-                required
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                maxLength={1000}
-                disabled={busy}
-              />
-            </Field>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button
-              disabled={busy || !file || !reason.trim() || !version.trim()}
-            >
-              {busy ? t("common.uploading") : t("policy.activate")}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
-
-export function AdminAudit() {
-  const [search, setSearch] = useState("");
-  const [action, setAction] = useState("");
-  const [page, setPage] = useState(1);
-  const { t, status, date, eventLabel } = useEventsT();
-  const data = useSWR(
-    ["carnival-audit", search, action, page],
-    () =>
-      carnivalAction<{ auditLogs: JsonRecord[]; total: number; pages: number }>(
-        "auditLogs",
-        { page, limit: 25, search, ...(action ? { logAction: action } : {}) },
-      ),
-    carnivalSWRConfig,
-  );
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("audit.title")}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t("audit.hint")}</p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Input
-            aria-label={t("audit.searchAria")}
-            placeholder={t("audit.search")}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-          <Input
-            aria-label={t("audit.actionAria")}
-            placeholder={t("audit.actionFilter")}
-            value={action}
-            onChange={(e) => {
-              setAction(e.target.value);
-              setPage(1);
-            }}
-          />
-        </div>
-        {data.error ? (
-          <ErrorPanel error={data.error} retry={() => data.mutate()} />
-        ) : !data.data ? (
-          <Busy />
-        ) : !data.data.auditLogs.length ? (
-          <Empty title={t("audit.empty")} />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("col.action")}</TableHead>
-                    <TableHead>{t("col.organizer")}</TableHead>
-                    <TableHead>{t("col.entryCategory")}</TableHead>
-                    <TableHead>{t("col.reason")}</TableHead>
-                    <TableHead>{t("col.date")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.data.auditLogs.map((log, index) => {
-                    const actor = record(log.actor ?? log.user);
-                    const details = record(log.details);
-                    return (
-                      <TableRow key={textValue(log.id, log._id) || index}>
-                        <TableCell>
-                          {status(textValue(log.action, log.logAction))}
-                        </TableCell>
-                        <TableCell>
-                          {textValue(
-                            actor.name,
-                            actor.email,
-                            log.actorName,
-                            log.actorId,
-                          ) || t("audit.organizer")}
-                        </TableCell>
-                        <TableCell>
-                          {textValue(log.registrationId, details.registrationId) ||
-                            (textValue(log.targetType) === "category"
-                              ? eventLabel(textValue(log.targetId))
-                              : eventLabel(textValue(log.event, details.event)) || textValue(log.targetId)) ||
-                            "—"}
-                        </TableCell>
-                        <TableCell>
-                          {textValue(log.reason, details.reason) || "—"}
-                        </TableCell>
-                        <TableCell>
-                          {date(textValue(log.createdAt, log.timestamp, log.at))}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span>
-                {t("audit.total", { count: data.data.total })} ·{" "}
-                {t("common.pageOf", {
-                  page,
-                  pages: Math.max(1, data.data.pages),
-                })}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  {t("common.previous")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= data.data.pages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t("common.next")}
-                </Button>
-              </div>
-            </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
+import { useFitRows } from "./use-fit-rows";
 
 export function AdminAthletes({ query }: { query: PageQuery }) {
   const { publicData } = useCarnivalAdmin();
@@ -318,14 +50,16 @@ export function AdminAthletes({ query }: { query: PageQuery }) {
     search, sport, ageProofStatus: documentStatus, page: page > 1 ? String(page) : "",
   });
   const { t, status, content, eventLabel } = useEventsT();
+  const router = useRouter();
+  const pageSize = useFitRows({ row: 54, other: 250, phoneRow: 104, phoneOther: 330 });
   const data = useSWR(
-    ["carnival-athletes", search, sport, documentStatus, page],
+    pageSize ? ["carnival-athletes", search, sport, documentStatus, page, pageSize] : null,
     () => {
       const params = new URLSearchParams({
         search,
         sport,
         page: String(page),
-        limit: "25",
+        limit: String(pageSize),
       });
       if (documentStatus) params.set("ageProofStatus", documentStatus);
       return requestCarnival<{
@@ -336,30 +70,48 @@ export function AdminAthletes({ query }: { query: PageQuery }) {
     },
     carnivalSWRConfig,
   );
+  // A taller screen holds more, so the page being viewed may no longer exist.
+  const pages = data.data?.pages;
+  useEffect(() => {
+    if (pages && page > pages) setPage(pages);
+  }, [pages, page]);
+  const rows = objectList(data.data?.athletes ?? []).map((raw, index) => {
+    const athlete = normalizeAthlete({ ...record(raw.athlete), ...raw });
+    const id = textValue(raw.registrationId);
+    return {
+      key: athlete.athleteId || `${id}-${index}`,
+      id,
+      href: id ? registrationReviewHref(id, originHref) : "",
+      name: playerName(athlete),
+      mobile: athlete.mobile,
+      category: textValue(raw.event),
+      proof: athlete.ageProofReview?.status ?? "unknown",
+      consent: athlete.guardianConsentReview?.status ?? "unknown",
+    };
+  });
+  const filtering = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setPage(1);
+  };
+  /** Nothing to act on reads as plain text, so the badges that need a look stand out. */
+  const review = (value: string) =>
+    value === "not_required" ? <span className="text-xs text-muted-foreground">{status(value)}</span> : <StateBadge value={value} />;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("athletes.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-3">
+    <div className="space-y-3">
+      {/* One toolbar line, then the table, the same shape as Entries. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-48 flex-1">
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             aria-label={t("athletes.searchAria")}
+            className="pl-9"
             placeholder={t("athletes.search")}
             value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => filtering(setSearch)(e.target.value)}
           />
-          <NativeSelect
-            label={t("athletes.sportAria")}
-            value={sport}
-            onChange={(value) => {
-              setSport(value);
-              setPage(1);
-            }}
-          >
+        </div>
+        <div className="w-36">
+          <NativeSelect label={t("athletes.sportAria")} value={sport} onChange={filtering(setSport)}>
             <option value="">{t("common.allSports")}</option>
             {publicData.sports.map((s) => (
               <option key={s.name} value={s.name}>
@@ -367,14 +119,9 @@ export function AdminAthletes({ query }: { query: PageQuery }) {
               </option>
             ))}
           </NativeSelect>
-          <NativeSelect
-            label={t("athletes.proofAria")}
-            value={documentStatus}
-            onChange={(value) => {
-              setDocumentStatus(value);
-              setPage(1);
-            }}
-          >
+        </div>
+        <div className="w-52">
+          <NativeSelect label={t("athletes.proofAria")} value={documentStatus} onChange={filtering(setDocumentStatus)}>
             <option value="">{t("athletes.allProof")}</option>
             {["pending", "accepted", "rejected"].map((value) => (
               <option key={value} value={value}>
@@ -383,103 +130,99 @@ export function AdminAthletes({ query }: { query: PageQuery }) {
             ))}
           </NativeSelect>
         </div>
-        {data.error ? (
-          <ErrorPanel error={data.error} retry={() => data.mutate()} />
-        ) : !data.data ? (
-          <Busy />
-        ) : !data.data.athletes.length ? (
-          <Empty title={t("athletes.empty")} />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("col.athlete")}</TableHead>
-                    <TableHead>{t("col.category")}</TableHead>
-                    <TableHead>{t("col.registration")}</TableHead>
-                    <TableHead>{t("col.ageProof")}</TableHead>
-                    <TableHead>{t("col.guardianConsent")}</TableHead>
+        {data.data && <span className="text-sm tabular-nums text-muted-foreground">{data.data.total}</span>}
+      </div>
+
+      {data.error ? (
+        <ErrorPanel error={data.error} retry={() => data.mutate()} />
+      ) : !data.data ? (
+        <Busy />
+      ) : !rows.length ? (
+        <Empty title={t("athletes.empty")} />
+      ) : (
+        <>
+          <div className="hidden overflow-hidden rounded-xl border md:block">
+            <Table>
+              <TableHeader className="bg-muted/40">
+                <TableRow>
+                  <TableHead>{t("col.athlete")}</TableHead>
+                  <TableHead>{t("col.category")}</TableHead>
+                  <TableHead>{t("col.registration")}</TableHead>
+                  <TableHead>{t("col.ageProof")}</TableHead>
+                  <TableHead>{t("col.guardianConsent")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={row.key}
+                    className={row.href ? "cursor-pointer" : undefined}
+                    onClick={(event) => {
+                      if (!row.href || (event.target as HTMLElement).closest("a")) return;
+                      router.push(row.href);
+                    }}
+                  >
+                    <TableCell className="max-w-64">
+                      <p className="truncate font-medium">{row.name}</p>
+                      <p className="text-xs text-muted-foreground">{row.mobile}</p>
+                    </TableCell>
+                    <TableCell>
+                      <p className="text-sm">{content(row.category.split("|")[1] ?? row.category)}</p>
+                      <p className="text-xs text-muted-foreground">{content(row.category.split("|")[0])}</p>
+                    </TableCell>
+                    <TableCell>
+                      {row.href ? (
+                        <Link className="underline-offset-4 hover:underline" href={row.href}>
+                          {row.id}
+                        </Link>
+                      ) : (
+                        t("common.notProvided")
+                      )}
+                    </TableCell>
+                    <TableCell>{review(row.proof)}</TableCell>
+                    <TableCell>{review(row.consent)}</TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {objectList(data.data.athletes).map((raw, index) => {
-                    const athlete = normalizeAthlete({
-                      ...record(raw.athlete),
-                      ...raw,
-                    });
-                    const id = textValue(raw.registrationId);
-                    return (
-                      <TableRow key={athlete.athleteId || index}>
-                        <TableCell>
-                          <p className="font-medium">{playerName(athlete)}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {athlete.mobile}
-                          </p>
-                        </TableCell>
-                        <TableCell>
-                          {eventLabel(textValue(raw.event))}
-                        </TableCell>
-                        <TableCell>
-                          {id ? (
-                            <Link
-                              className="underline underline-offset-4"
-                              href={registrationReviewHref(id, originHref)}
-                            >
-                              {id}
-                            </Link>
-                          ) : (
-                            t("common.notProvided")
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <StateBadge
-                            value={athlete.ageProofReview?.status ?? "unknown"}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <StateBadge
-                            value={
-                              athlete.guardianConsentReview?.status ?? "unknown"
-                            }
-                          />
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-            <div className="flex items-center justify-between text-sm">
-              <span>
-                {t("common.athletes", { count: data.data.total })} ·{" "}
-                {t("common.pageOf", {
-                  page,
-                  pages: Math.max(1, data.data.pages),
-                })}
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          <ul className="grid gap-2 md:hidden">
+            {rows.map((row) => (
+              <li key={row.key}>
+                <Link href={row.href || "#"} className="block space-y-1.5 rounded-xl border p-3 transition-colors hover:bg-muted/50">
+                  <p className="truncate font-medium">{row.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {eventLabel(row.category)}, {row.mobile}
+                  </p>
+                  <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    {t("col.ageProof")} {review(row.proof)}
+                    {row.consent !== "not_required" && (
+                      <>
+                        {t("col.guardianConsent")} {review(row.consent)}
+                      </>
+                    )}
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          {data.data.pages > 1 && (
+            <div className="flex items-center justify-end gap-2 text-sm">
+              <Button size="sm" variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
+                {t("common.previous")}
+              </Button>
+              <span className="tabular-nums text-muted-foreground">
+                {page} / {data.data.pages}
               </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page === 1}
-                  onClick={() => setPage(page - 1)}
-                >
-                  {t("common.previous")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= data.data.pages}
-                  onClick={() => setPage(page + 1)}
-                >
-                  {t("common.next")}
-                </Button>
-              </div>
+              <Button size="sm" variant="outline" disabled={page >= data.data.pages} onClick={() => setPage(page + 1)}>
+                {t("common.next")}
+              </Button>
             </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </>
+      )}
+    </div>
   );
 }

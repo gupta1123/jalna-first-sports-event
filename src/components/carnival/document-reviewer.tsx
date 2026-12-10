@@ -40,6 +40,29 @@ export type ReviewItem = {
   reason?: string;
 };
 
+/** Ready-made reasons for turning a file down; the participant reads the one chosen. */
+export function ReasonChips({ value, onPick }: { value: string; onPick: (reason: string) => void }) {
+  const { t } = useEventsT();
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {(["blurry", "wrong", "dob", "name"] as const).map((key) => {
+        const text = t(`rv.reason.${key}`);
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-pressed={value === text}
+            onClick={() => onPick(text)}
+            className="rounded-full border px-2.5 py-1 text-left text-xs hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10"
+          >
+            {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 export const itemId = (athleteId: string, kind: FileKind) =>
   `${athleteId}:${kind}`;
 
@@ -265,6 +288,7 @@ export function DocumentReviewer({
                     >
                       {t("rv.rejectReason")}
                     </label>
+                    <ReasonChips value={reason} onPick={setReason} />
                     <Textarea
                       id="reject-reason"
                       autoFocus

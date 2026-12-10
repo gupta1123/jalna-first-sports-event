@@ -1,0 +1,305 @@
+/*
+ * One colour only: the app's accent (--primary). With no accent chosen it is black or white, so the page is
+ * mono; with an accent it is two-tone. Everything else is the page's own greys.
+ */
+
+/* ---- Event banner: what is being played, where and when ---- */
+.hero {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.heroHead {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding: 1rem 1.25rem;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+/* In dark mode a solid accent block would glare, so it is only tinted. */
+:global(.dark) .heroHead {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--primary) 14%, var(--card));
+  border-bottom: 1px solid var(--border);
+}
+
+/* The bend of a running track, drawn behind the title. */
+.curves {
+  position: absolute;
+  /* Ends short of the totals on the right, so no line runs through a number. */
+  inset: 0 11rem 0 auto;
+  height: 100%;
+  width: 20rem;
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.2;
+  stroke-width: 2;
+}
+
+/* In a narrow banner the lines would run through the words. */
+@container (max-width: 52rem) {
+  .curves {
+    display: none;
+  }
+}
+
+.title {
+  position: relative;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.25;
+}
+
+.meta {
+  position: relative;
+  margin-top: 0.125rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 1rem;
+  font-size: 0.8125rem;
+}
+
+.totals {
+  position: relative;
+  display: flex;
+  gap: 1.25rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.totals strong {
+  margin-right: 0.25rem;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Always full rows: two sports a row when narrow, half of them when there is more room, and all of them in
+ * one row when they fit. --count and --half come from the number of sports.
+ */
+.sports {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow: hidden;
+}
+
+/* Each tile draws its own hairlines, so an unfilled place stays blank. */
+.sport {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  box-shadow: 0 0 0 0.5px var(--border);
+  padding: 0.625rem 0.875rem;
+}
+
+.sport svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+}
+
+.sport svg [data-fill] {
+  fill: color-mix(in oklab, var(--primary) 14%, transparent);
+}
+
+.sportName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.sportCount {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+@container (min-width: 30rem) {
+  .sports {
+    grid-template-columns: repeat(var(--half), minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 52rem) {
+  .sports {
+    grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  }
+
+  .sport {
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.75rem 0.375rem;
+    text-align: center;
+  }
+
+  .sport > div {
+    max-width: 100%;
+  }
+}
+
+/* ---- The one thing to do now ---- */
+.now {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1rem;
+  padding: 1rem 1.25rem;
+  background: var(--card);
+  border: 1px solid color-mix(in oklab, var(--primary) 45%, var(--border));
+}
+
+.nowText {
+  color: var(--muted-foreground);
+}
+
+/* Pitch markings in the corner. */
+.pitch {
+  position: absolute;
+  right: -2rem;
+  top: -1rem;
+  height: calc(100% + 2rem);
+  fill: none;
+  stroke: color-mix(in oklab, var(--primary) 10%, transparent);
+  stroke-width: 2;
+}
+
+@media (max-width: 40rem) {
+  .pitch {
+    display: none;
+  }
+}
+
+.nowBody {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.nowTitle {
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.action {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 150ms, background-color 150ms;
+}
+
+.action:hover {
+  background: color-mix(in oklab, var(--primary) 85%, var(--background));
+  transform: translateY(-1px);
+}
+
+.action:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ---- Counts ---- */
+/* Three across only when each has room for its words on one line; otherwise one under another. */
+.tilesBox {
+  container-type: inline-size;
+}
+
+.tiles {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@container (min-width: 44rem) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: linear-gradient(105deg, var(--card) 55%, color-mix(in oklab, var(--primary) 7%, var(--card)));
+  padding: 0.875rem 1rem;
+}
+
+/* Something is waiting on you: a firmer edge, no extra colour. */
+.tile[data-waiting] {
+  border-color: var(--primary);
+}
+
+.tile svg {
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+}
+
+.tile svg [data-fill] {
+  fill: color-mix(in oklab, var(--primary) 18%, transparent);
+}
+
+.value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Stacked: each count is a slim row, number first, so three of them stay short. */
+@container (max-width: 43.99rem) {
+  .tile {
+    padding-block: 0.625rem;
+  }
+
+  .tile > div {
+    display: grid;
+    flex: 1;
+    grid-template-columns: minmax(4.5rem, max-content) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.75rem;
+  }
+
+  .tile .value {
+    grid-row: span 2;
+    font-size: 1.25rem;
+  }
+
+  .tile svg {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .action {
+    transition: none;
+  }
+}

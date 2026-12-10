@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useState } from "react";
 import { CheckCircle2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -13,23 +13,16 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { errorMessage, saveEventSchedule, setEventStage } from "@/lib/carnival/api";
 import { EVENT_STAGES, type EventSchedule, type EventStageName } from "@/lib/carnival/types";
 import { fromIstInput, toIstInput } from "@/lib/carnival/ist";
 import { cn } from "@/lib/utils";
 import { useCarnivalAdmin } from "./admin-context";
+import { DatePicker } from "./date-picker";
 import { useEventsT } from "./i18n";
 
 type Choice = EventStageName | "auto";
-
-/** Open the calendar from anywhere in the field, not only from its small icon. */
-const openPicker = (event: MouseEvent<HTMLInputElement>) => {
-  try {
-    event.currentTarget.showPicker?.();
-  } catch {
-    // Not every browser allows it; typing and the icon still work.
-  }
-};
 
 /** A schedule value as its field shows it, so the same moment written two ways is not a change. */
 const shown = (schedule: EventSchedule, key: keyof EventSchedule) =>
@@ -61,12 +54,6 @@ export function EventStageBar() {
   const isChanged = (key: keyof EventSchedule) =>
     !!draft && shown(draft, key) !== shown(details.schedule, key);
   const unsaved = !!draft && (Object.keys(draft) as Array<keyof EventSchedule>).some(isChanged);
-  /** Extra props for a date field: opens its calendar on click and marks an unsaved value. */
-  const dateField = (key: keyof EventSchedule) => ({
-    onClick: openPicker,
-    className: cn("cursor-pointer", isChanged(key) && "border-status-warn"),
-  });
-
   const run = async (task: () => Promise<unknown>, done: string, after: () => void) => {
     setSaving(true);
     try {
@@ -85,11 +72,11 @@ export function EventStageBar() {
     <>
       <div
         className={cn(
-          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border px-4 py-2.5",
-          details.forced && "border-status-warn/40 bg-status-warn/10",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3",
+          details.forced && "rounded-lg border border-status-warn/40 bg-status-warn/10 px-4 py-2.5",
         )}
       >
-        <p className="text-sm">
+        <p className={cn("text-sm", !details.forced && "text-muted-foreground")}>
           {details.forced
             ? t("stages.barForced", {
                 stage: t(`stage.${details.stage}`),
@@ -99,7 +86,7 @@ export function EventStageBar() {
         </p>
         <Button
           size="sm"
-          variant="outline"
+          variant="ghost"
           onClick={() => {
             setChoice(current);
             setDraft(null);
@@ -120,75 +107,79 @@ export function EventStageBar() {
           </SheetHeader>
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
 
-          <div role="radiogroup" aria-label={t("stages.title")} className="grid gap-1">
-            {(["auto", ...EVENT_STAGES] as Choice[]).map((option) => {
-              const selected = choice === option;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  disabled={saving}
-                  onClick={() => setChoice(option)}
-                  className={cn(
-                    "rounded-lg border px-3 py-2 text-left text-sm outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50",
-                    selected ? "border-primary bg-primary/5" : "border-transparent hover:bg-muted/60",
-                  )}
-                >
-                  <span className="flex items-center justify-between gap-2 font-medium">
+          <div className="space-y-2">
+            <p id="stage-choice-label" className="text-sm font-medium">{t("stages.title")}</p>
+            <Select value={choice} onValueChange={(value) => setChoice(value as Choice)} disabled={saving}>
+              <SelectTrigger aria-labelledby="stage-choice-label" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(["auto", ...EVENT_STAGES] as Choice[]).map((option) => (
+                  <SelectItem key={option} value={option}>
                     {option === "auto" ? t("stages.auto") : t(`stage.${option}`)}
                     {option === current && (
-                      <span className="text-xs font-normal text-muted-foreground">{t("stages.currentTag")}</span>
+                      <span className="text-xs text-muted-foreground">{t("stages.currentTag")}</span>
                     )}
-                  </span>
-                  {selected && (
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {option === "auto"
-                        ? t("stages.autoDesc", { stage: t(`stage.${details.automaticStage}`) })
-                        : t(`stage.desc.${option}`)}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              {choice === "auto"
+                ? t("stages.autoDesc", { stage: t(`stage.${details.automaticStage}`) })
+                : t(`stage.desc.${choice}`)}
+            </p>
+            {/* Only offered once a different stage is picked, so there is no dead button. */}
+            {choice !== current && (
+              <Button
+                className="w-full"
+                disabled={saving}
+                onClick={() => void run(() => setEventStage(choice), t("stages.updated"), () => setOpen(false))}
+              >
+                {choice === "auto" ? t("stages.applyAuto") : t("stages.apply", { stage: t(`stage.${choice}`) })}
+              </Button>
+            )}
           </div>
-          <Button
-            disabled={saving || choice === current}
-            onClick={() => void run(() => setEventStage(choice), t("stages.updated"), () => setOpen(false))}
-          >
-            {choice === "auto" ? t("stages.applyAuto") : t("stages.apply", { stage: t(`stage.${choice}`) })}
-          </Button>
 
           <div className="space-y-3 border-t pt-4">
             <p className="text-sm font-medium">{t("stages.datesTitle")}</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="space-y-1 text-sm sm:col-span-2">
-                <span className="text-muted-foreground">{t("stages.opens")}</span>
-                <Input
-                  type="datetime-local"
-                  {...dateField("registrationOpensAt")}
+              <div className="space-y-1 text-sm">
+                <span id="stage-registrationOpensAt" className="text-muted-foreground">{t("stages.opens")}</span>
+                <DatePicker withTime
+                  labelledBy="stage-registrationOpensAt"
+                  className={cn(isChanged("registrationOpensAt") && "border-status-warn")}
                   value={toIstInput(schedule.registrationOpensAt)}
-                  onChange={(e) => change({ registrationOpensAt: fromIstInput(e.target.value) })}
+                  onChange={(value) => change({ registrationOpensAt: fromIstInput(value) })}
                 />
-              </label>
-              <label className="space-y-1 text-sm sm:col-span-2">
-                <span className="text-muted-foreground">{t("stages.closes")}</span>
-                <Input
-                  type="datetime-local"
-                  {...dateField("registrationClosesAt")}
+              </div>
+              <div className="space-y-1 text-sm">
+                <span id="stage-registrationClosesAt" className="text-muted-foreground">{t("stages.closes")}</span>
+                <DatePicker withTime
+                  labelledBy="stage-registrationClosesAt"
+                  className={cn(isChanged("registrationClosesAt") && "border-status-warn")}
                   value={toIstInput(schedule.registrationClosesAt)}
-                  onChange={(e) => change({ registrationClosesAt: fromIstInput(e.target.value) })}
+                  onChange={(value) => change({ registrationClosesAt: fromIstInput(value) })}
                 />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span className="text-muted-foreground">{t("stages.eventStart")}</span>
-                <Input type="date" {...dateField("eventStartDate")} value={schedule.eventStartDate} onChange={(e) => change({ eventStartDate: e.target.value })} />
-              </label>
-              <label className="space-y-1 text-sm">
-                <span className="text-muted-foreground">{t("stages.eventEnd")}</span>
-                <Input type="date" {...dateField("eventEndDate")} value={schedule.eventEndDate} onChange={(e) => change({ eventEndDate: e.target.value })} />
-              </label>
+              </div>
+              <div className="space-y-1 text-sm">
+                <span id="stage-eventStartDate" className="text-muted-foreground">{t("stages.eventStart")}</span>
+                <DatePicker
+                  labelledBy="stage-eventStartDate"
+                  className={cn(isChanged("eventStartDate") && "border-status-warn")}
+                  value={schedule.eventStartDate}
+                  onChange={(value) => change({ eventStartDate: value })}
+                />
+              </div>
+              <div className="space-y-1 text-sm">
+                <span id="stage-eventEndDate" className="text-muted-foreground">{t("stages.eventEnd")}</span>
+                <DatePicker
+                  labelledBy="stage-eventEndDate"
+                  className={cn(isChanged("eventEndDate") && "border-status-warn")}
+                  value={schedule.eventEndDate}
+                  onChange={(value) => change({ eventEndDate: value })}
+                />
+              </div>
               <label className="space-y-1 text-sm sm:col-span-2">
                 <span className="text-muted-foreground">{t("stages.archiveAfter")}</span>
                 <Input
@@ -208,6 +199,7 @@ export function EventStageBar() {
           </div>
           </div>
           {/* Stays in view, so it is clear whether a picked date still has to be saved. */}
+          {(unsaved || saved) && (
           <SheetFooter className="gap-2 border-t px-5 py-4">
             <p
               role="status"
@@ -217,12 +209,13 @@ export function EventStageBar() {
               )}
             >
               {saved && !unsaved && <CheckCircle2 className="size-4" />}
-              {t(unsaved ? "stages.datesUnsaved" : saved ? "stages.datesSaved" : "stages.datesNoChange")}
+              {t(unsaved ? "stages.datesUnsaved" : "stages.datesSaved")}
             </p>
+            {unsaved && (
             <div className="flex gap-2">
               <Button
                 className="flex-1"
-                disabled={saving || !unsaved}
+                disabled={saving}
                 onClick={() =>
                   void run(() => saveEventSchedule(schedule), t("stages.datesSaved"), () => {
                     setDraft(null);
@@ -232,13 +225,13 @@ export function EventStageBar() {
               >
                 {t(saving ? "common.saving" : "stages.saveDates")}
               </Button>
-              {unsaved && (
-                <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
-                  {t("stages.undoDates")}
-                </Button>
-              )}
+              <Button variant="outline" disabled={saving} onClick={() => setDraft(null)}>
+                {t("stages.undoDates")}
+              </Button>
             </div>
+            )}
           </SheetFooter>
+          )}
         </SheetContent>
       </Sheet>
     </>

@@ -6,6 +6,7 @@ import { ChevronRight, Pencil, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import type { CatalogCategory, CatalogSport, CategoryRule } from "@/lib/carnival/types";
 import { cn } from "@/lib/utils";
 import { NewCategoryForm, SportForm } from "./catalog-forms";
@@ -62,6 +63,7 @@ export function AdminCategories() {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string[]>(first ? [first.sport] : []);
   const [dirty, setDirty] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   /** Where the organizer wanted to go while there were unsaved changes. */
   const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -124,13 +126,23 @@ export function AdminCategories() {
 
   const needle = query.trim().toLowerCase();
   const matches = (text: string) => content(text).toLowerCase().includes(needle) || text.toLowerCase().includes(needle);
-  const visible = catalog
+  const hasArchived = catalog.some((sport) => sport.archived || sport.categories.some((c) => c.archived));
+  const selected = (sport: string, category?: string) =>
+    "sport" in selection && selection.sport === sport && (category === undefined || ("category" in selection && selection.category === category));
+  // Archived ones stay out of the way unless asked for, searched for or already open.
+  const listed = catalog
+    .filter((sport) => showArchived || needle || !sport.archived || selected(sport.name))
     .map((sport) => ({
       sport,
-      categories: !needle || matches(sport.name) ? sport.categories : sport.categories.filter((c) => matches(c.name)),
+      categories: sport.categories.filter((c) => showArchived || needle || !c.archived || selected(sport.name, c.name)),
+    }));
+  const visible = listed
+    .map(({ sport, categories }) => ({
+      sport,
+      categories: !needle || matches(sport.name) ? categories : categories.filter((c) => matches(c.name)),
     }))
     .filter((item) => !needle || matches(item.sport.name) || item.categories.length > 0);
-  const count = catalog.reduce((n, sport) => n + sport.categories.length, 0);
+  const count = listed.reduce((n, item) => n + item.categories.length, 0);
 
   let panel: ReactNode = null;
   if (selection.kind === "newSport" && manage) {
@@ -182,7 +194,15 @@ export function AdminCategories() {
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input className="pl-9" type="search" aria-label={t("catx.search")} placeholder={t("catx.search")} value={query} onChange={(e) => setQuery(e.target.value)} />
             </div>
-            <p className="text-xs text-muted-foreground">{t("cats.count", { count })}</p>
+            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+              <p>{t("cats.count", { count })}</p>
+              {hasArchived && (
+                <label className="flex cursor-pointer items-center gap-1.5">
+                  {t("catx.showArchived")}
+                  <Switch checked={showArchived} onCheckedChange={setShowArchived} />
+                </label>
+              )}
+            </div>
           </div>
           <nav aria-label={t("catalog.title")} className="max-h-96 overflow-y-auto p-2 lg:max-h-none lg:min-h-0 lg:flex-1">
             {visible.length === 0 && <p className="p-2 text-sm text-muted-foreground">{t("catx.noMatch")}</p>}
@@ -204,7 +224,7 @@ export function AdminCategories() {
                     ) : waiting > 0 && !isOpen ? (
                       <StateTag state="approval" small />
                     ) : (
-                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{sport.categories.length}</span>
+                      <span className="text-xs font-normal tabular-nums text-muted-foreground">{categories.length}</span>
                     )}
                   </button>
                   {isOpen && (

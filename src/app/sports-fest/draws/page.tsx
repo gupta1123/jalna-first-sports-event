@@ -1,4 +1,4 @@
-import { PublicDraws } from "@/components/carnival/draws";
+import { PublicDraws } from "@/components/carnival/public-fixtures";
 import { SettingsBackLink } from "@/components/carnival/page-back-link";
 
 export default async function DrawsPage({
@@ -10,7 +10,7 @@ export default async function DrawsPage({
   return (
     <>
       {from === "settings" && <SettingsBackLink />}
-      <PublicDraws />
+      <PublicDraws preview={from === "settings"} />
     </>
   );
 }

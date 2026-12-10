@@ -1,0 +1,27 @@
+/* Category rows: name, three counts and one link. Phones swap the counts for a line of text. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+}
+
+.count {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr) repeat(3, 5.5rem) 9rem;
+  }
+
+  .count {
+    display: block;
+    text-align: center;
+  }
+
+  .line {
+    display: none;
+  }
+}

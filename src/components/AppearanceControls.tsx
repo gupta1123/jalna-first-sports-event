@@ -30,14 +30,14 @@ export function AppearanceControls({ lang = "en" }: { lang?: Lang }) {
   useEffect(() => setMounted(true), []);
 
   return (
-    <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+    <div className="flex shrink-0 items-center gap-1 sm:gap-3">
       <Select
         value={accent}
         onValueChange={(value) => setAccent(value as Accent)}
       >
         <SelectTrigger
           aria-label={tr(lang, "topbar.accent.label")}
-          className="w-[110px] sm:w-[130px]"
+          className="w-[98px] sm:w-[130px]"
         >
           <SelectValue placeholder={tr(lang, "topbar.accent.label")} />
         </SelectTrigger>

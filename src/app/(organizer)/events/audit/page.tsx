@@ -1,4 +1,4 @@
-import { AdminAudit } from "@/components/carnival/admin-support";
+import { ActivityLog } from "@/components/carnival/activity-log";
 export default function AuditPage() {
-  return <AdminAudit />;
+  return <ActivityLog />;
 }

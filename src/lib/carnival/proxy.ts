@@ -59,9 +59,9 @@ export async function forwardCarnivalRequest(
         part === "..",
     )
   )
-    return jsonError("Invalid Carnival resource.", 400);
+    return jsonError("Something went wrong with that request. Please refresh and try again.", 400);
   if (path.length && !protectedRoots.has(path[0]) && path[0] !== "sports")
-    return jsonError("Carnival resource not found.", 404);
+    return jsonError("That page or item could not be found.", 404);
   const incoming = new URL(request.url);
   const isRead = request.method === "GET" || request.method === "HEAD";
   const origin = request.headers.get("origin");
@@ -80,10 +80,10 @@ export async function forwardCarnivalRequest(
   try {
     expectedOrigin = new URL(`${protocol}//${host}`).origin;
   } catch {
-    return jsonError("Invalid request host.", 400);
+    return jsonError("Something went wrong with that request. Please refresh and try again.", 400);
   }
   if (!isRead && origin && origin !== expectedOrigin)
-    return jsonError("Cross-origin changes are not allowed.", 403);
+    return jsonError("Something went wrong with that request. Please refresh and try again.", 403);
   const cookie = request.headers
     .get("cookie")
     ?.split(";")
@@ -120,15 +120,15 @@ export async function forwardCarnivalRequest(
       !contentType.startsWith("application/json") &&
       !contentType.startsWith("multipart/form-data;")
     )
-      return jsonError("Unsupported request format.", 415);
+      return jsonError("Something went wrong with that request. Please refresh and try again.", 415);
     headers.set("Content-Type", contentType);
     if (!path.length && contentType.startsWith("application/json")) {
       try {
         const data = JSON.parse(new TextDecoder().decode(body));
         if (!actions.has(data.action))
-          return jsonError("Unsupported Carnival action.", 400);
+          return jsonError("Something went wrong with that request. Please refresh and try again.", 400);
       } catch {
-        return jsonError("Invalid JSON request.", 400);
+        return jsonError("Something went wrong with that request. Please refresh and try again.", 400);
       }
     }
   }
@@ -139,9 +139,9 @@ export async function forwardCarnivalRequest(
     );
     target.search = incoming.search;
     if (!["http:", "https:"].includes(target.protocol))
-      return jsonError("Carnival service is not configured.", 503);
+      return jsonError("Sports Fest isn't available right now. Please try again shortly.", 503);
   } catch {
-    return jsonError("Carnival service is not configured.", 503);
+    return jsonError("Sports Fest isn't available right now. Please try again shortly.", 503);
   }
   try {
     const upstream = await fetch(target, {
@@ -163,7 +163,7 @@ export async function forwardCarnivalRequest(
     if (upstream.status >= 300 && upstream.status < 400) {
       const location = upstream.headers.get("location");
       if (!location || !location.startsWith("https://"))
-        return jsonError("The file service returned an invalid location.", 502);
+        return jsonError("That file could not be opened. Please try again.", 502);
       responseHeaders.set("Location", location);
     }
     return new Response(upstream.body, {

@@ -1,0 +1,89 @@
+/* Rounds sit in fixed-width columns joined by elbow lines, like a bracket on a noticeboard. */
+/* Narrow screens use the list by round instead. */
+.tree {
+  display: none;
+  gap: 2rem;
+  overflow-x: auto;
+  padding-bottom: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  .tree {
+    display: flex;
+  }
+}
+
+.column {
+  display: flex;
+  width: 17.5rem;
+  flex: none;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.column ol {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.slot {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0.3rem 0;
+}
+
+/* Out of a match: a short arm, then half of the upright that meets its neighbour. */
+.joins .slot::after,
+.fed .slot::before,
+.joins .slot > .upright {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-color: var(--border);
+}
+
+.joins .slot::after {
+  top: 50%;
+  left: 100%;
+  width: 1rem;
+  border-top: 1.5px solid var(--border);
+}
+
+.fed .slot::before {
+  top: 50%;
+  right: 100%;
+  width: 1rem;
+  border-top: 1.5px solid var(--border);
+}
+
+.upright {
+  display: none;
+}
+
+.joins .slot:not(:only-child) > .upright {
+  display: block;
+  left: calc(100% + 1rem);
+  height: 50%;
+  border-right: 1.5px solid var(--border);
+}
+
+.joins .slot:nth-child(odd) > .upright {
+  top: 50%;
+}
+
+.joins .slot:nth-child(even) > .upright {
+  bottom: 50%;
+}
+
+/* A lone final runs straight into the winner box. */
+.joins .slot:only-child::after {
+  width: 2rem;
+}
+
+.fed .slot:only-child::before {
+  display: none;
+}

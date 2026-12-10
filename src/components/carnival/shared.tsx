@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { AlertCircle, Loader2, RefreshCw } from "lucide-react";
+import { AlertCircle, Loader2, RefreshCw, CircleCheck, CircleMinus, CircleX, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -125,29 +125,26 @@ export function NativeSelect({
   );
 }
 
-export function StateBadge({ value }: { value: string }) {
+const BADGE_TONES = {
+  good: { Icon: CircleCheck, className: "border-status-ok/30 bg-status-ok/10 text-status-ok" },
+  waiting: { Icon: Clock, className: "border-status-warn/30 bg-status-warn/10 text-status-warn" },
+  bad: { Icon: CircleX, className: "border-destructive/30 bg-destructive/10 text-destructive" },
+  neutral: { Icon: CircleMinus, className: "border-border bg-muted text-muted-foreground" },
+};
+
+const BADGE_VALUES: Record<string, keyof typeof BADGE_TONES> = {
+  approved: "good", accepted: "good", paid: "good", confirmed: "good", confirmed_paid: "good", confirmed_free: "good",
+  pending: "waiting", pending_review: "waiting", processing: "waiting", submitted: "waiting", created: "waiting", unpaid: "waiting", rules_pending: "waiting",
+  rejected: "bad", withdrawn: "bad", expired: "bad", failed: "bad", cancelled: "bad",
+};
+
+export function StateBadge({ value, label }: { value: string; label?: string }) {
   const { status } = useEventsT();
-  const positive = [
-    "approved",
-    "accepted",
-    "paid",
-    "confirmed_paid",
-    "confirmed_free",
-    "confirmed",
-  ].includes(value);
-  const negative = [
-    "rejected",
-    "withdrawn",
-    "expired",
-    "failed",
-    "cancelled",
-  ].includes(value);
+  const { Icon, className } = BADGE_TONES[BADGE_VALUES[value] ?? "neutral"];
   return (
-    <Badge
-      variant={negative ? "destructive" : positive ? "default" : "secondary"}
-      className="whitespace-normal"
-    >
-      {status(value)}
+    <Badge variant="outline" className={`gap-1 whitespace-normal ${className}`}>
+      <Icon aria-hidden="true" />
+      {label ?? status(value)}
     </Badge>
   );
 }
@@ -233,6 +230,7 @@ export function ConfirmAction({
   actionLabel,
   reasonRequired = false,
   destructive = false,
+  suggestions = [],
   onConfirm,
 }: {
   open: boolean;
@@ -242,6 +240,8 @@ export function ConfirmAction({
   actionLabel: string;
   reasonRequired?: boolean;
   destructive?: boolean;
+  /** Reasons offered as one-tap choices above the box. */
+  suggestions?: string[];
   onConfirm: (reason: string) => Promise<void>;
 }) {
   const [reason, setReason] = useState("");
@@ -287,8 +287,19 @@ export function ConfirmAction({
             <label htmlFor={reasonId} className="text-sm font-medium">
               {t(reasonRequired ? "common.reasonRequired" : "common.reasonOptional")}
             </label>
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {suggestions.map((text) => (
+                  <button key={text} type="button" disabled={busy} aria-pressed={reason === text} onClick={() => setReason(text)} className="rounded-full border px-2.5 py-1 text-left text-xs hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/10">
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
             <Textarea
               id={reasonId}
+              // Without this the first suggestion takes the focus and looks already chosen.
+              autoFocus={suggestions.length > 0}
               required={reasonRequired}
               value={reason}
               onChange={(event) => setReason(event.target.value)}

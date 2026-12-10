@@ -1,5 +1,7 @@
 "use client";
 
+import * as Popover from "@radix-ui/react-popover";
+import { AlertTriangle, Check, Ellipsis } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -393,6 +395,7 @@ export function DrawManager({
   const [swapBusy, setSwapBusy] = useState(false);
   const [swapError, setSwapError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [menu, setMenu] = useState(false);
   type Mode = "generate" | "auto" | "publish" | "hide" | "redraw" | "clear";
   const [mode, setMode] = useState<Mode | null>(null);
   const back = () => setMode(null);
@@ -606,15 +609,38 @@ export function DrawManager({
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {extraAction}
             {hasDraw && (
-              <Button variant={editing ? "secondary" : "outline"} aria-pressed={editing} onClick={() => (editing ? stopEditing() : setEditing(true))}>
+              <Button variant="outline" aria-pressed={editing} className={cn(editing && "border-primary text-primary")} onClick={() => (editing ? stopEditing() : setEditing(true))}>
+                {editing && <Check className="size-4" />}
                 {editing ? t("fl.done") : t("fl.editMatches")}
               </Button>
             )}
-            {secondary.map((item) => (
+            {secondary.filter((item) => item.mode === "redraw").map((item) => (
               <Button key={item.mode} variant="outline" disabled={Boolean(item.disabled)} title={item.disabled} onClick={() => setMode(item.mode)}>
                 {item.label}
               </Button>
             ))}
+            {hasDraw && (
+              // The rarer and riskier actions stay out of the row of everyday buttons.
+              <Popover.Root open={menu} onOpenChange={setMenu}>
+                <Popover.Trigger asChild>
+                  <Button variant="outline" size="icon" aria-label={t("rv.more")} title={t("rv.more")}>
+                    <Ellipsis className="size-4" />
+                  </Button>
+                </Popover.Trigger>
+                <Popover.Portal>
+                  <Popover.Content align="end" sideOffset={4} className="z-50 flex min-w-52 flex-col rounded-lg border bg-popover p-1 text-popover-foreground shadow-lg">
+                    {[
+                      ...(timed ? [{ mode: "auto" as Mode, label: t("dm.autoAgain") }] : []),
+                      ...secondary.filter((item) => item.mode !== "redraw"),
+                    ].map((item) => (
+                      <Button key={item.mode} variant="ghost" size="sm" className={cn("justify-start", item.mode === "clear" && "text-destructive hover:text-destructive")} onClick={() => { setMenu(false); setMode(item.mode); }}>
+                        {item.label}
+                      </Button>
+                    ))}
+                  </Popover.Content>
+                </Popover.Portal>
+              </Popover.Root>
+            )}
             {primary && (
               <Button disabled={Boolean(primary.disabled)} title={primary.disabled} onClick={() => setMode(primary.mode)}>
                 {primary.label}
@@ -650,13 +676,13 @@ export function DrawManager({
         </Section>
       )}
       {hasDraw && timed && !published && registrationOpen && (
-        <p className="text-sm text-muted-foreground">{t("fl.draw.openNote", { date: closesOn })}</p>
+        <p className="flex items-start gap-2 rounded-lg border border-status-warn/30 bg-status-warn/10 px-3 py-2 text-sm text-status-warn">
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          {t("fl.draw.openNote", { date: closesOn })}
+        </p>
       )}
-      {editing && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-dashed px-3 py-2 text-sm">
-          <p className="min-w-0 flex-1 basis-80 text-muted-foreground">{played > 0 ? t("fl.edit.hintLocked") : t("fl.edit.hint")}</p>
-          <Button variant="outline" size="sm" onClick={() => setMode("auto")}>{t("dm.autoAgain")}</Button>
-        </div>
+      {editing && played === 0 && matches.filter((match) => match.round === 0).length > 1 && (
+        <p className="text-sm text-muted-foreground">{t("fl.edit.hint")}</p>
       )}
       {editing && !mode && (picked || swap) && (
         // Floats at the bottom so picking a player never pushes the bracket around.

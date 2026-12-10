@@ -1,79 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { ReactNode, SVGProps } from "react";
 import { AlertTriangle, ArrowRight, Check, Circle } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { categoryRow, champion, eventMode, isActive, istDay, reviewQueue, rowNeedsWork, scoreItems, scoreSections, type Mode } from "@/lib/carnival/flow";
+import { categoryRow, champion, eventMode, isActive, istDay, reviewQueue, rowNeedsWork, scoreItems, scoreSections } from "@/lib/carnival/flow";
 import { reviewQueueHref } from "@/lib/carnival/registration-navigation";
 import { cn } from "@/lib/utils";
 import { useCarnivalAdmin } from "./admin-context";
 import { feeDue, missingDocs, useNow } from "./event-insights";
+import { EventBanner } from "./event-banner";
+import { EventJourney } from "./event-journey";
 import { EventStageBar } from "./event-stages-card";
+import { CheckArt, DocumentArt, FeeArt } from "./home-art";
+import styles from "./home-cards.module.css";
 import { useEventsT } from "./i18n";
 import { entryNames, rowText } from "./matches-hub";
 
 const MATCHES = "/events/draws";
-const STEP_OF_MODE: Record<Mode, number> = { empty: 0, open: 1, closed: 2, live: 3, over: 4 };
-
-/** Where the event is on its way from set-up to results, in five plain steps. */
-function Journey({ mode }: { mode: Mode }) {
-  const { t } = useEventsT();
-  const current = STEP_OF_MODE[mode];
-  return (
-    <ol className="flex flex-wrap items-center gap-y-2 text-sm" aria-label={t("fl.journey")}>
-      {["setup", "entries", "draws", "matches", "results"].map((key, index) => (
-        <li key={key} className="flex items-center" aria-current={index === current ? "step" : undefined}>
-          {index > 0 && <span aria-hidden="true" className="mx-2 h-px w-5 bg-border" />}
-          <span
-            className={cn(
-              "mr-1.5 grid size-5 place-items-center rounded-full border text-[11px] font-medium",
-              index < current && "border-primary bg-primary text-primary-foreground",
-              index === current && "border-primary text-primary",
-              index > current && "text-muted-foreground",
-            )}
-          >
-            {index < current ? <Check className="size-3" aria-hidden="true" /> : index + 1}
-          </span>
-          <span className={cn(index === current ? "font-medium" : index > current && "text-muted-foreground")}>{t(`fl.j.${key}`)}</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 /** The one thing to do now: a plain sentence and one big button. */
 function Now({ title, children, action, extra }: { title: string; children?: ReactNode; action?: { href: string; label: string }; extra?: ReactNode }) {
   return (
-    <Card className="gap-0 border-primary/30 bg-primary/5 py-0">
-      <CardContent className="space-y-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="min-w-0 flex-1 basis-72 space-y-1">
-            <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-            {children && <div className="space-y-1 text-sm text-muted-foreground">{children}</div>}
-          </div>
-          {action && (
-            <Button asChild size="lg">
-              <Link href={action.href}>
-                {action.label}
-                <ArrowRight aria-hidden="true" className="size-4" />
-              </Link>
-            </Button>
-          )}
+    <section className={cn(styles.now, "space-y-4")}>
+      <svg className={styles.pitch} viewBox="0 0 220 140" aria-hidden="true">
+        <path d="M10 10h200v120H10zM110 10v120M210 40h-36v60h36" />
+        <circle cx="110" cy="70" r="28" />
+      </svg>
+      <div className={styles.nowBody}>
+        <div className="min-w-0 flex-1 basis-72 space-y-1.5">
+          <h2 className={styles.nowTitle}>{title}</h2>
+          {children && <div className={cn(styles.nowText, "space-y-1 text-sm")}>{children}</div>}
         </div>
-        {extra}
-      </CardContent>
-    </Card>
+        {action && (
+          <Link href={action.href} className={styles.action}>
+            {action.label}
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+        )}
+      </div>
+      {extra && <div className="relative">{extra}</div>}
+    </section>
   );
 }
 
-function Tile({ value, label, hint, warn }: { value: ReactNode; label: string; hint?: string; warn?: boolean }) {
+function Tile({ value, label, hint, waiting, art: Drawing }: { value: ReactNode; label: string; hint?: string; waiting?: boolean; art: (props: SVGProps<SVGSVGElement>) => ReactNode }) {
   return (
-    <div className={cn("rounded-xl border p-4", warn && "border-status-warn/40")}>
-      <p className="text-2xl font-semibold tabular-nums">{value}</p>
-      <p className="text-sm font-medium">{label}</p>
-      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    <div className={styles.tile} data-waiting={waiting || undefined}>
+      <div className="min-w-0">
+        <p className={styles.value}>{value}</p>
+        <p className="text-sm font-semibold">{label}</p>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <Drawing />
     </div>
   );
 }
@@ -82,7 +59,7 @@ function Check1({ ok, children }: { ok: boolean; children: ReactNode }) {
   return (
     <li className="flex items-start gap-2 text-sm">
       {ok ? <Check className="mt-0.5 size-4 shrink-0 text-status-ok" aria-hidden="true" /> : <Circle className="mt-0.5 size-4 shrink-0 text-status-warn" aria-hidden="true" />}
-      <span className={ok ? "text-muted-foreground" : undefined}>{children}</span>
+      <span className={ok ? "opacity-75" : undefined}>{children}</span>
     </li>
   );
 }
@@ -103,6 +80,7 @@ export function StageHome() {
   );
   const withPlayers = rows.filter((row) => row.players > 0 && row.action !== "manual");
   const names = entryNames(entries);
+  const incomplete = categories.filter((c) => c.enabled && (c.fee == null || c.feePending || !c.rulesApproved)).length;
   const sections = scoreSections(scoreItems(workspace.brackets, names), now);
   const today = istDay(now);
   const todays = [...sections.toScore, ...sections.upcoming, ...sections.done].filter((item) => !Number.isNaN(item.at) && istDay(item.at) === today);
@@ -146,10 +124,12 @@ export function StageHome() {
             </Link>
           </p>
         </Now>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Tile value={queue.length} label={t("fl.tile.check")} hint={t("fl.tile.checkHint")} warn={queue.length > 0} />
-          <Tile value={docs} label={t("fl.tile.docs")} hint={t("fl.tile.docsHint")} warn={docs > 0} />
-          <Tile value={money(due)} label={t("fl.tile.due")} hint={t("fl.tile.dueHint")} />
+        <div className={styles.tilesBox}>
+        <div className={styles.tiles}>
+          <Tile art={CheckArt} value={queue.length} label={t("fl.tile.check")} hint={t("fl.tile.checkHint")} waiting={queue.length > 0} />
+          <Tile art={DocumentArt} value={docs} label={t("fl.tile.docs")} hint={t("fl.tile.docsHint")} waiting={docs > 0} />
+          <Tile art={FeeArt} value={money(due)} label={t("fl.tile.due")} hint={t("fl.tile.dueHint")} />
+        </div>
         </div>
       </>
     );
@@ -246,14 +226,10 @@ export function StageHome() {
 
   return (
     <div className="space-y-5">
-      <Journey mode={mode} />
+      <EventBanner data={publicData} entries={active} />
+      <EventJourney event={publicData.event} mode={mode} incomplete={incomplete} now={now} />
       {body}
-      <details className="rounded-xl border">
-        <summary className="cursor-pointer p-4 text-sm font-medium">{t("fl.advanced")}</summary>
-        <div className="border-t p-4">
-          <EventStageBar />
-        </div>
-      </details>
+      <EventStageBar />
     </div>
   );
 }

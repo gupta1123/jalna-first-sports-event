@@ -10,7 +10,7 @@ import { CalendarDays, ChevronsUpDown, ClipboardList, Clock, PenLine, Home, Hist
 import { Button } from "@/components/ui/button";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { carnivalSWRConfig, getAdminWorkspace, getCarnivalMe, getPublicCarnival } from "@/lib/carnival/api";
-import { EventSidebarCard } from "@/components/carnival/admin-context";
+import { EventSidebarCard } from "@/components/carnival/event-pass";
 import { stageOf } from "@/components/carnival/event-insights";
 import { useEventsT } from "@/components/carnival/i18n";
 import { signOut } from "@/lib/session";

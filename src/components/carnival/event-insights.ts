@@ -105,7 +105,7 @@ export function pendingDocuments(entry: CarnivalRegistration): number {
 /* Event timeline                                                      */
 /* ------------------------------------------------------------------ */
 
-/** `key` maps to the `milestone.*` and `countdown.*` translation keys. */
+/** `key` maps to the `countdown.*` translation keys. */
 export type Milestone = { key: string; at: number };
 export type Phase = "upcoming" | "open" | "closed" | "live" | "concluded";
 

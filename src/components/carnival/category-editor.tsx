@@ -5,8 +5,8 @@ import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { carnivalAction, errorMessage, saveCategory } from "@/lib/carnival/api";
@@ -30,8 +30,12 @@ import {
   type Tab,
 } from "./category-state";
 import { StateTag } from "./category-tag";
+import { DatePicker } from "./date-picker";
 import { useEventsT } from "./i18n";
 import { Field, NativeSelect } from "./shared";
+
+const TAB_CLASS =
+  "-mb-px h-auto flex-none rounded-none border-0 border-b-2 border-transparent px-0 pb-2 text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:shadow-none dark:data-[state=active]:border-primary dark:data-[state=active]:bg-transparent";
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 
@@ -120,6 +124,8 @@ export function CategoryEditor({
   const [acknowledged, setAcknowledged] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** The organizer switched on dates of this category's own but hasn't chosen one yet. */
+  const [wantsDates, setWantsDates] = useState(false);
 
   const form: CategoryForm = { ...saved, ...edits };
   const changed = changedFields(saved, edits);
@@ -148,6 +154,7 @@ export function CategoryEditor({
     setReason("");
     setAcknowledged(false);
     setError("");
+    setWantsDates(false);
   };
 
   async function save() {
@@ -252,6 +259,11 @@ export function CategoryEditor({
   const team = form.entryType === "team";
   const showRoles = team || Boolean(form.captainMin || form.captainMax || form.substituteMax);
   const anyLater = form.laterPhoto || form.laterAgeProof || form.laterConsent;
+  const ownDates = wantsDates || Boolean(form.opens || form.closes);
+  const toggleOwnDates = (on: boolean) => {
+    setWantsDates(on);
+    set(on ? { opens: saved.opens, closes: saved.closes } : { opens: "", closes: "" });
+  };
   const prizes = prizeBoxes(form.prizes);
   const setPrizes = (next: string[]) => set({ prizes: prizeText(next) });
   const number = (field: "rosterMin" | "rosterMax" | "minAge" | "maxAge" | "captainMin" | "captainMax" | "substituteMax" | "capacity", label: string, placeholder?: string) => (
@@ -261,7 +273,7 @@ export function CategoryEditor({
   );
 
   return (
-    <div className="space-y-3">
+    <div className="max-w-3xl space-y-4">
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
@@ -269,7 +281,8 @@ export function CategoryEditor({
               <h2 className="text-xl font-semibold tracking-tight">
                 {content(sport)} · {content(def.name)}
               </h2>
-              <StateTag state={state} />
+              {/* Open, closed and archived already show on the switch beside this. */}
+              {!["open", "closed", "archived"].includes(state) && <StateTag state={state} />}
             </div>
             <p className="text-sm text-muted-foreground">
               {t(`catalog.type.${saved.entryType}`)} · {t("catx.entries", { count: entryCount })}
@@ -309,12 +322,10 @@ export function CategoryEditor({
         )}
       </div>
 
-      <Card className="gap-0 py-0">
-        <CardContent className="p-5">
           <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)}>
-            <TabsList>
+            <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b bg-transparent p-0">
               {(["details", "rules", "fee"] as Tab[]).map((key) => (
-                <TabsTrigger key={key} value={key} disabled={!canManage && key === "details"}>
+                <TabsTrigger key={key} value={key} disabled={!canManage && key === "details"} className={TAB_CLASS}>
                   {t(`catx.tab.${key}`)}
                   {TAB_FIELDS[key].some((field) => changed.includes(field)) && (
                     <span className="ml-1.5 size-1.5 rounded-full bg-status-warn" aria-label={t("catx.edited")} />
@@ -340,6 +351,7 @@ export function CategoryEditor({
                     </NativeSelect>
                   </Field>
                   {canManage && (
+                    <div className="sm:col-span-2">
                     <Field label={t("catx.format")} hint={(form.format || sportFormat) === "manual" ? t("catx.formatManualHint") : t("catx.formatKnockoutHint")}>
                       <NativeSelect label={t("catx.format")} value={form.format} onChange={(value) => set({ format: value })}>
                         <option value="">{t("catx.formatSame", { format: t(`catx.formats.${sportFormat}`) })}</option>
@@ -348,24 +360,40 @@ export function CategoryEditor({
                         ))}
                       </NativeSelect>
                     </Field>
+                    </div>
                   )}
-                  {team && number("rosterMin", t("cats.minAthletes"))}
-                  {team && number("rosterMax", t("cats.maxAthletes"))}
+                  {team && (
+                    <div role="group" aria-labelledby="players" className="grid gap-2 text-sm font-medium">
+                      <span id="players">{t("catx.players")}</span>
+                      <div className="flex items-center gap-2">
+                        <Input type="number" min={0} step={1} className="w-20" aria-label={t("cats.minAthletes")} value={form.rosterMin} onChange={(e) => set({ rosterMin: e.target.value })} />
+                        <span className="font-normal text-muted-foreground">{t("catx.playersTo")}</span>
+                        <Input type="number" min={0} step={1} className="w-20" aria-label={t("cats.maxAthletes")} value={form.rosterMax} onChange={(e) => set({ rosterMax: e.target.value })} />
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <Field label={t("catalog.categoryDescription")}>
-                  <Textarea value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} />
+                  <Textarea className="max-h-28 focus:max-h-80" value={form.description} onChange={(e) => set({ description: e.target.value })} maxLength={500} />
                 </Field>
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">{t("catalog.window")}</p>
-                  <p className="text-xs text-muted-foreground">{t("catalog.windowHint")}</p>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <Field label={t("catalog.opens")}>
-                      <Input type="datetime-local" value={form.opens} onChange={(e) => set({ opens: e.target.value })} />
-                    </Field>
-                    <Field label={t("catalog.closes")}>
-                      <Input type="datetime-local" value={form.closes} onChange={(e) => set({ closes: e.target.value })} />
-                    </Field>
-                  </div>
+                <div className="space-y-3 border-t pt-4">
+                  <label className="flex w-fit cursor-pointer items-center gap-3 text-sm font-medium">
+                    <Switch checked={ownDates} onCheckedChange={toggleOwnDates} />
+                    {t("catx.ownDates")}
+                  </label>
+                  {ownDates && (
+                    <>
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {(["opens", "closes"] as const).map((field) => (
+                          <div key={field} className="grid gap-2 text-sm font-medium">
+                            <span id={`own-${field}`}>{t(`catalog.${field}`)}</span>
+                            <DatePicker withTime labelledBy={`own-${field}`} value={form[field]} onChange={(value) => set({ [field]: value })} className="font-normal" />
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-xs text-muted-foreground">{t("catalog.windowHint")}</p>
+                    </>
+                  )}
                 </div>
               </TabsContent>
 
@@ -423,7 +451,7 @@ export function CategoryEditor({
                 </section>
               </TabsContent>
 
-              <TabsContent value="fee" className="grid gap-4 sm:grid-cols-2">
+              <TabsContent value="fee" className="grid items-start gap-4 sm:grid-cols-2">
                 <Field label={t("cats.fee")}>
                   <Input type="number" min={0} step="0.01" value={form.fee} placeholder={t("cats.feePending")} onChange={(e) => set({ fee: e.target.value })} />
                   <p className="mt-1 text-xs text-muted-foreground">{t("cats.feeHint")}</p>
@@ -464,8 +492,6 @@ export function CategoryEditor({
               </TabsContent>
             </fieldset>
           </Tabs>
-        </CardContent>
-      </Card>
 
       {(dirty || error) && (
         <div role="region" aria-label={t("catx.saveRegion")} className="sticky bottom-3 z-10 space-y-3 rounded-xl border bg-card p-4 shadow-lg">

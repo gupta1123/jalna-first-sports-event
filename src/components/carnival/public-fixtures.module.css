@@ -1,0 +1,295 @@
+/* One accent only (`--primary`), so the page follows whichever accent is chosen. */
+
+.page {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--primary) 7%, var(--card));
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+}
+
+.mineList {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+}
+
+.mine {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.875rem 1rem;
+  text-align: left;
+}
+
+.mine:hover {
+  border-color: var(--primary);
+}
+
+/* The match still to be played is the one thing that must not be missed. */
+.mine[data-next] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.mineMeta {
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.mineHeadline {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.mine[data-next] .mineHeadline {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.sports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* On a phone the choices stay on one line and slide sideways. */
+@container (max-width: 32rem) {
+  .sports {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+.sport {
+  flex-shrink: 0;
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.sport svg {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+
+.sport:hover {
+  border-color: var(--primary);
+}
+
+.sport[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.category {
+  min-height: 2rem;
+  font-size: 0.8125rem;
+}
+
+.board {
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+.boardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.75rem 1rem;
+}
+
+.rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+}
+
+.round {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.roundName {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.matches {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 0.625rem;
+}
+
+/* With room, the rounds stand side by side and read left to right towards the champion. */
+@container (min-width: 40rem) {
+  .rounds {
+    flex-direction: row;
+    gap: 1.25rem;
+    overflow-x: auto;
+  }
+
+  .round {
+    flex: 1 0 14rem;
+  }
+
+  .round:last-child {
+    flex: 0 0 12rem;
+  }
+}
+
+.match,
+.bye {
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--background);
+}
+
+.match {
+  overflow: hidden;
+}
+
+.match[data-yours],
+.bye[data-yours] {
+  border-color: var(--primary);
+}
+
+.bye {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-style: dashed;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8125rem;
+}
+
+.when {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--border);
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+
+.score {
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.side {
+  display: flex;
+  min-height: 2.25rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-left: 3px solid transparent;
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+}
+
+.side + .side {
+  border-top: 1px solid var(--border);
+}
+
+.side[data-won] {
+  border-left-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 7%, transparent);
+  font-weight: 700;
+}
+
+.side[data-lost] {
+  color: var(--muted-foreground);
+}
+
+.you {
+  border-radius: 999px;
+  background: var(--primary);
+  padding: 0 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  color: var(--primary-foreground);
+}
+
+.wonTag {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.champion {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  border: 1px dashed var(--border);
+  padding: 0.75rem;
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+}
+
+.champion[data-decided] {
+  border: 1px solid var(--primary);
+  background: color-mix(in oklab, var(--primary) 7%, var(--card));
+  color: var(--foreground);
+}
+
+.champion svg {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+.champion[data-decided] svg [data-fill] {
+  fill: color-mix(in oklab, var(--primary) 22%, transparent);
+}
+
+.champion p {
+  max-width: 100%;
+}

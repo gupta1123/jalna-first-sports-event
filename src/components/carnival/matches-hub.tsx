@@ -15,6 +15,8 @@ import { ChevronRight } from "lucide-react";
 import { useCarnivalAdmin } from "./admin-context";
 import { useMatchLabels } from "./draw-bracket";
 import { ResultPanel } from "./draw-result";
+import { OpenDraws } from "./draws-open";
+import { ScheduleView } from "./schedule";
 import { useNow } from "./event-insights";
 import { useEventsT, type EventsT } from "./i18n";
 import { ConfirmAction, NativeSelect } from "./shared";
@@ -29,7 +31,7 @@ export function entryNames(registrations: CarnivalRegistration[]): Record<string
 
 /** One line saying where a category stands. */
 export function rowText(t: EventsT["t"], row: CategoryRow): string {
-  const text = t(`fl.row.${row.action}`, { review: row.review, unpaid: row.unpaid, ready: row.ready, played: row.played, total: row.total, count: row.review || row.unpaid || row.ready });
+  const text = t(`fl.row.${row.action}`, { review: row.review, unpaid: row.unpaid, ready: row.ready, played: row.played, total: row.total, count: row.action === "done" ? row.total : row.review || row.unpaid || row.ready });
   // A draw can go ahead without these entries, so say who is being left out.
   const left = row.action === "make" ? row.review + row.unpaid : 0;
   return left > 0 ? `${text} · ${t("fl.row.leftOut", { count: left })}` : text;
@@ -139,7 +141,7 @@ function DrawsTab({ mode }: { mode: Mode }) {
         <Notice>{t("fl.hub.nobody")}</Notice>
       ) : mode === "open" ? (
         // Registration is still open: the job today is checking entries, not making draws.
-        <div className="space-y-3">
+        <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4">
             <div className="min-w-0 flex-1 basis-64 space-y-1">
               <p className="font-medium">{t("fl.hub.waitTitle", { date: date(publicData.event.registration?.closesAt) })}</p>
@@ -151,7 +153,7 @@ function DrawsTab({ mode }: { mode: Mode }) {
               </Button>
             )}
           </div>
-          {folded(t("fl.open.early"), [...todo, ...waiting, ...finished])}
+          <OpenDraws rows={rows} />
         </div>
       ) : (
         <div className="space-y-3">
@@ -221,100 +223,9 @@ function DrawsTab({ mode }: { mode: Mode }) {
 
 function TimesTab() {
   const { workspace } = useCarnivalAdmin();
-  const { t, eventLabel, locale } = useEventsT();
-  const labels = useMatchLabels();
-  const [event, setEvent] = useState("");
-  const [court, setCourt] = useState("");
-  const [showDone, setShowDone] = useState(false);
-  const names = entryNames(workspace.registrations);
-  const all = scoreItems(workspace.brackets, names);
-  const courts = [...new Set(all.map((item) => item.match.court).filter(Boolean))].sort((x, y) => Number(x) - Number(y));
-  const items = all
-    .filter((item) => (!event || item.event === event) && (!court || item.match.court === court) && (showDone || !item.match.winner))
-    .sort((a, b) => (Number.isNaN(a.at) ? 1 : Number.isNaN(b.at) ? -1 : a.at - b.at));
-  const doneCount = all.filter((item) => item.match.winner).length;
-  const today = istDay(Date.now());
-  const dayOf = (item: ScoreItem) => (Number.isNaN(item.at) ? "" : istDay(item.at));
-  const dayLabel = (item: ScoreItem) =>
-    Number.isNaN(item.at) ? t("draws.noTime") : new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", weekday: "long", day: "numeric", month: "short" }).format(item.at);
-  const clock = (item: ScoreItem) => (Number.isNaN(item.at) ? "—" : new Intl.DateTimeFormat(locale, { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }).format(item.at));
-  const groups: { key: string; label: string; items: ScoreItem[] }[] = [];
-  items.forEach((item) => {
-    const key = dayOf(item);
-    const last = groups[groups.length - 1];
-    if (last?.key === key) last.items.push(item);
-    else groups.push({ key, label: dayLabel(item), items: [item] });
-  });
-
+  const { t } = useEventsT();
   if (workspace.brackets.length === 0) return <Notice>{t("fl.times.none")}</Notice>;
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <NativeSelect label={t("common.category")} value={event} onChange={setEvent} className="w-auto min-w-48">
-          <option value="">{t("fl.allCategories")}</option>
-          {workspace.brackets.map((b) => (
-            <option key={String(b.event)} value={String(b.event)}>
-              {eventLabel(String(b.event))}
-            </option>
-          ))}
-        </NativeSelect>
-        {courts.length > 1 && (
-          <NativeSelect label={t("dm.area")} value={court} onChange={setCourt} className="w-auto min-w-36">
-            <option value="">{t("fl.allCourts")}</option>
-            {courts.map((c) => (
-              <option key={c} value={c}>
-                {t("fl.courtN", { n: c })}
-              </option>
-            ))}
-          </NativeSelect>
-        )}
-        {doneCount > 0 && (
-          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setShowDone((value) => !value)}>
-            {showDone ? t("fl.sched.hideDone") : t("fl.sched.showDone", { count: doneCount })}
-          </Button>
-        )}
-      </div>
-      <p className="text-sm text-muted-foreground">{t("fl.sched.hint")}</p>
-      {items.length === 0 ? (
-        <Notice>{t("fl.times.allPlayed")}</Notice>
-      ) : (
-        groups.map((group) => (
-          <section key={group.key || "none"}>
-            <h3 className="mb-1 flex items-baseline gap-2 text-sm font-semibold">
-              {group.label}
-              {group.key === today && <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">{t("fl.sched.today")}</span>}
-            </h3>
-            <ul className="divide-y rounded-lg border">
-              {group.items.map((item) => {
-                const { match } = item;
-                const total = new Set(item.all.map((m) => m.round)).size;
-                const who = [match.a, match.b].map((entry) => (entry.id ? entry.name : t("draws.tbd"))).join(` ${t("fl.vs")} `);
-                return (
-                  <li key={`${item.event}-${match.round}-${match.match}`}>
-                    <Link
-                      href={organizerHref("draws", { category: item.event })}
-                      className={`flex items-center gap-3 px-3 py-2 text-sm hover:bg-muted/50 ${match.winner ? "text-muted-foreground" : ""}`}
-                    >
-                      <span className="w-20 shrink-0 font-medium tabular-nums">{clock(item)}</span>
-                      <span className="w-20 shrink-0 text-muted-foreground">{match.court ? t("fl.courtN", { n: match.court }) : "—"}</span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{who}</span>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {eventLabel(item.event)} · {labels.round(match.round, total)}
-                        </span>
-                      </span>
-                      {match.winner && <span className="shrink-0 text-xs">{t("dm.played")}{match.score ? ` · ${match.score}` : ""}</span>}
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))
-      )}
-    </div>
-  );
+  return <ScheduleView names={entryNames(workspace.registrations)} />;
 }
 
 /* ---------- Scores: what to score now, what is coming, what is done ---------- */

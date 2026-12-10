@@ -1,0 +1,126 @@
+/* One accent only (`--primary`), so the page follows whichever accent is chosen. */
+
+.page {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.intro {
+  border-radius: 1rem;
+  border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--border));
+  background: color-mix(in oklab, var(--primary) 5%, var(--card));
+  padding: 1rem 1.25rem;
+}
+
+.steps {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 0.875rem;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.625rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.steps svg {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+}
+
+.steps [data-fill] {
+  fill: color-mix(in oklab, var(--primary) 16%, transparent);
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+@container (min-width: 40rem) {
+  .steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 1rem 1.25rem;
+}
+
+/* A sheet of paper with a folded corner. */
+.sheet {
+  position: relative;
+  display: flex;
+  min-height: 9rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--primary) 6%, var(--card));
+  padding: 0.875rem 1rem;
+}
+
+.sheet::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-width: 0 1.75rem 1.75rem 0;
+  border-style: solid;
+  border-color: transparent var(--card) color-mix(in oklab, var(--primary) 18%, var(--card)) transparent;
+}
+
+.badge {
+  align-self: flex-start;
+  margin-bottom: auto;
+  border-radius: 0.375rem;
+  background: var(--primary);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--primary-foreground);
+}
+
+.drop {
+  display: flex;
+  cursor: pointer;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+  border: 1px dashed color-mix(in oklab, var(--primary) 35%, var(--border));
+  padding: 1.25rem 1rem;
+  text-align: center;
+}
+
+.drop:hover,
+.drop:focus-within,
+.drop[data-active] {
+  border-color: var(--primary);
+  background: color-mix(in oklab, var(--primary) 5%, transparent);
+}
+
+.drop[data-chosen] {
+  border-style: solid;
+}

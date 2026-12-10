@@ -1,0 +1,208 @@
+.page {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.search {
+  min-width: 12rem;
+  flex: 1;
+}
+
+.filter {
+  width: 13rem;
+}
+
+.menu {
+  z-index: 50;
+  display: flex;
+  width: 17rem;
+  flex-direction: column;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--popover);
+  padding: 0.875rem;
+  color: var(--popover-foreground);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+}
+
+.option {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+
+.sheet {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+
+/* Fixed widths for the short columns; the reason takes what is left and wraps in full. */
+.table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.table th,
+.table td {
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.sheet[data-compact] .table th,
+.sheet[data-compact] .table td {
+  padding-block: 0.3125rem;
+}
+
+.table thead th {
+  font-weight: 600;
+  color: var(--muted-foreground);
+}
+
+.timeCol {
+  width: 6.5rem;
+}
+
+.actionCol {
+  width: 22%;
+}
+
+.whoCol {
+  width: 13%;
+}
+
+.subjectCol {
+  width: 20%;
+}
+
+.day th {
+  border-top: 1px solid var(--border);
+  background: color-mix(in oklab, var(--primary) 6%, var(--card));
+  font-weight: 700;
+}
+
+.row {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover,
+.row[data-open],
+.details {
+  background: color-mix(in oklab, var(--primary) 4%, transparent);
+}
+
+.time {
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.action button {
+  text-align: left;
+  font-weight: 600;
+}
+
+/* The arrow follows the last word, even when the name runs to a second line. */
+.action button svg {
+  display: inline;
+  margin-left: 0.25rem;
+  vertical-align: -0.125rem;
+  color: var(--muted-foreground);
+}
+
+.row[data-open] .action button svg {
+  rotate: 180deg;
+}
+
+.table .details td {
+  padding-top: 0;
+}
+
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 0.625rem 0.75rem;
+}
+
+.changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* Narrow: each record becomes a short block, so no column is squeezed or pushed off screen. */
+@container (max-width: 40rem) {
+  .filter {
+    width: auto;
+    flex: 1 0 100%;
+  }
+
+  .table,
+  .table tbody,
+  .table tr,
+  .table th,
+  .table td {
+    display: block;
+    width: auto;
+  }
+
+  .table thead,
+  .table .details .gutter {
+    display: none;
+  }
+
+  .table .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.75rem;
+    padding-block: 0.375rem;
+  }
+
+  .table .row td {
+    grid-column: 1 / -1;
+    padding-block: 0.125rem;
+  }
+
+  .table .row .action {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .table .row .time {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+  }
+
+  .table .row [data-empty] {
+    display: none;
+  }
+
+  .reason {
+    color: var(--muted-foreground);
+  }
+}

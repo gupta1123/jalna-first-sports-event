@@ -1,4 +1,4 @@
-import { AdminPolicy } from "@/components/carnival/admin-support";
+import { PolicyView } from "@/components/carnival/policy-page";
 export default function PolicyPage() {
-  return <AdminPolicy />;
+  return <PolicyView />;
 }
