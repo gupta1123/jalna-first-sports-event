@@ -4,9 +4,6 @@ import { createContext, Suspense, useContext, useState, type ReactNode } from "r
 import Link from "next/link";
 import useSWR from "swr";
 import {
-  CalendarDays,
-  Info,
-  MapPin,
   RefreshCw,
 } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -51,6 +48,7 @@ export function CarnivalAdminLayout({ children }: { children: ReactNode }) {
   );
   const info = useSWR("carnival-public", getPublicCarnival, carnivalSWRConfig);
   const { t } = useEventsT();
+  const now = useNow();
   if (me.error)
     return (
       <ErrorPanel
@@ -99,12 +97,11 @@ export function CarnivalAdminLayout({ children }: { children: ReactNode }) {
         )}
         {!isRegistrationDetail && (
           <>
-            <EventHero
-              event={info.data.event}
-              onRefresh={refresh}
-              showTimeline={pathname === EVENTS_ROOT}
-            />
-            <PageGuide pathname={pathname} />
+            {pathname === EVENTS_ROOT && (
+              <section className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+                <MilestoneTrack event={info.data.event} now={now} />
+              </section>
+            )}
           </>
         )}
         {children}
@@ -160,21 +157,6 @@ const PHASE_STYLES: Record<Phase, { dot: string; chip: string }> = {
   },
 };
 
-/** One plain sentence telling the organizer what the current page is for. */
-function PageGuide({ pathname }: { pathname: string }) {
-  const { t } = useEventsT();
-  const page = pathname.replace(EVENTS_ROOT, "").split("/")[1] || "overview";
-  const key = `guide.${page}`;
-  const text = t(key);
-  if (text === key) return null;
-  return (
-    <p className="flex items-start gap-2 text-sm text-muted-foreground">
-      <Info className="mt-0.5 size-4 shrink-0" />
-      {text}
-    </p>
-  );
-}
-
 export function RefreshWorkspaceButton({ onRefresh }: { onRefresh: () => Promise<void> }) {
   const { t } = useEventsT();
   const [refreshing, setRefreshing] = useState(false);
@@ -200,126 +182,38 @@ export function RefreshWorkspaceButton({ onRefresh }: { onRefresh: () => Promise
   );
 }
 
-function EventHero({
-  event,
-  onRefresh,
-  showTimeline,
-}: {
-  event: PublicCarnival["event"];
-  onRefresh: () => Promise<void>;
-  /** The milestone timeline belongs to the overview; working tabs keep the header short. */
-  showTimeline: boolean;
-}) {
+/** Event name, stage and countdown as a small card. It lives in the sidebar so no page needs a header of its own. */
+export function EventSidebarCard({ event, onRefresh }: { event: PublicCarnival["event"]; onRefresh: () => Promise<void> }) {
   const now = useNow();
-  const { t, date, content, locale } = useEventsT();
+  const { t, date, content } = useEventsT();
   const { phase, next: dateNext } = eventPhase(event, now);
   // With a backend stage, the countdown follows the stage; without one, the dates decide.
   const next = event.stage ? stageCountdown(event, now) : dateNext;
   const style = PHASE_STYLES[phase];
   const countdown = next ? countdownParts(next.at - now) : null;
-  const venue = [event.venue?.name, event.venue?.city]
-    .filter(Boolean)
-    .map((part) => content(part))
-    .join(", ");
-  const pulsing = phase === "open" || phase === "live";
+  const venue = [event.venue?.name, event.venue?.city].filter(Boolean).map((part) => content(part)).join(", ");
 
+  const when = next && countdown ? `${countdown.days}${t("unit.days").charAt(0)} ${countdown.hours}${t("unit.hours").charAt(0)} ${countdown.minutes}${t("unit.minutes").charAt(0)}` : "";
   return (
-    <section className="overflow-hidden rounded-xl border bg-card text-card-foreground">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-5 py-3.5">
-        <div className="min-w-0 flex-1 basis-72 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h1 className="text-balance text-lg font-semibold tracking-tight">
-              {content(event.title)}
-            </h1>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium",
-                style.chip,
-              )}
-            >
-              <span className="relative flex size-1.5">
-                {pulsing && (
-                  <span
-                    className={cn(
-                      "absolute inline-flex size-full animate-ping rounded-full opacity-60",
-                      style.dot,
-                    )}
-                  />
-                )}
-                <span
-                  className={cn("relative inline-flex size-1.5 rounded-full", style.dot)}
-                />
-              </span>
-              {event.stage ? t(`stage.${event.stage}`) : t(`phase.${phase}`)}
-            </span>
-          </div>
-          <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            {(event.dates?.start || event.dates?.end) && (
-              <div className="flex items-center gap-1.5">
-                <CalendarDays className="size-3.5" />
-                <dt className="sr-only">{t("hero.dates")}</dt>
-                <dd>
-                  {date(event.dates?.start)} – {date(event.dates?.end)}
-                </dd>
-              </div>
-            )}
-            {venue && (
-              <div className="flex items-center gap-1.5">
-                <MapPin className="size-3.5" />
-                <dt className="sr-only">{t("hero.venue")}</dt>
-                <dd>{venue}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
-
-        {next && countdown && (
-          <div
-            className="space-y-0.5"
-            role="timer"
-            aria-label={`${t(`countdown.${next.key}`)} ${t("hero.timer", countdown)}`}
-          >
-            <p className="text-xs text-muted-foreground">
-              {t(`countdown.${next.key}`)}
-            </p>
-            <p className="flex items-baseline gap-2.5">
-              <CountdownPart value={countdown.days} unit={t("unit.days")} />
-              <CountdownPart value={countdown.hours} unit={t("unit.hours")} />
-              <CountdownPart value={countdown.minutes} unit={t("unit.minutes")} />
-              <span className="text-xs text-muted-foreground tabular-nums">
-                · {deadline(next, locale)}
-              </span>
-            </p>
-          </div>
-        )}
-
+    <section className="space-y-1.5 rounded-lg border bg-card p-2.5 text-card-foreground group-data-[collapsible=icon]:hidden">
+      <div className="flex items-start justify-between gap-1">
+        <h2 className="text-[13px] font-semibold leading-snug" title={content(event.title)}>{content(event.title)}</h2>
         <RefreshWorkspaceButton onRefresh={onRefresh} />
       </div>
-      {showTimeline && <MilestoneTrack event={event} now={now} />}
-    </section>
-  );
-}
-
-/** The moment being counted down to, in IST. Registration deadlines include the time; event days don't need it. */
-function deadline(next: { key: string; at: number }, locale: string) {
-  const timed = next.key === "opens" || next.key === "closes";
-  const text = new Intl.DateTimeFormat(locale, {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    ...(timed ? { hour: "numeric", minute: "2-digit" } : {}),
-  }).format(next.at);
-  return timed ? `${text} IST` : text;
-}
-
-function CountdownPart({ value, unit }: { value: number; unit: string }) {
-  return (
-    <span className="flex items-baseline gap-1">
-      <span className="text-lg font-semibold tabular-nums leading-none">
-        {value}
+      <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2 py-px text-[11px] font-medium", style.chip)}>
+        <span className={cn("size-1.5 rounded-full", style.dot)} />
+        {event.stage ? t(`stage.${event.stage}`) : t(`phase.${phase}`)}
       </span>
-      <span className="text-xs text-muted-foreground">{unit}</span>
-    </span>
+      {next && countdown && (
+        <p className="text-xs leading-tight" role="timer" aria-label={`${t(`countdown.${next.key}`)} ${t("hero.timer", countdown)}`}>
+          <span className="text-muted-foreground">{t(`countdown.${next.key}`)}</span>
+          <span className="block text-sm font-semibold tabular-nums">{when}</span>
+        </p>
+      )}
+      <p className="truncate text-[11px] leading-tight text-muted-foreground" title={venue}>
+        {date(event.dates?.start)} – {date(event.dates?.end)}
+      </p>
+    </section>
   );
 }
 

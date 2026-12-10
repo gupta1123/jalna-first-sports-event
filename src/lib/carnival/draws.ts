@@ -5,6 +5,11 @@ import type { JsonRecord } from "./types.ts";
 export interface ScoreData {
   sets?: [number, number][];
   points?: [number, number];
+  /** Cricket: wickets lost and overs faced by each side. */
+  wickets?: [number, number];
+  overs?: [number, number];
+  /** What settled a level score: a penalty shoot-out, a shoot-off, a super over. */
+  tiebreak?: [number, number];
   note?: string;
   walkover?: boolean;
 }
@@ -30,10 +35,13 @@ export function scoreDataOf(value: unknown): ScoreData | null {
   const data = record(value);
   const sets = Array.isArray(data.sets) ? data.sets.map(pair).filter((s): s is [number, number] => s !== null) : [];
   const points = pair(data.points);
+  const wickets = pair(data.wickets);
+  const tiebreak = pair(data.tiebreak);
+  const overs = Array.isArray(data.overs) && data.overs.length === 2 && data.overs.every((n) => typeof n === "number" && n >= 0) ? ([data.overs[0], data.overs[1]] as [number, number]) : null;
   const note = textValue(data.note);
   const walkover = data.walkover === true;
   if (!sets.length && !points && !note && !walkover) return null;
-  return { ...(sets.length ? { sets } : {}), ...(points ? { points } : {}), ...(note ? { note } : {}), ...(walkover ? { walkover } : {}) };
+  return { ...(sets.length ? { sets } : {}), ...(points ? { points } : {}), ...(wickets ? { wickets } : {}), ...(overs ? { overs } : {}), ...(tiebreak ? { tiebreak } : {}), ...(note ? { note } : {}), ...(walkover ? { walkover } : {}) };
 }
 
 export function drawMatches(

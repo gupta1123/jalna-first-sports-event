@@ -28,11 +28,11 @@ npm start
 | `/sports-fest/register` | Athlete and team registration, documents and consent |
 | `/sports-fest/my-registrations` | Own entries, corrections, payment status and Razorpay checkout |
 | `/sports-fest/draws` | Published fixtures and results |
-| `/events` | Organizer overview |
-| `/events/registrations` | Entry review, approval/rejection and roster corrections |
+| `/events` | Organizer home: what to do now, by stage of the event |
+| `/events/registrations` | Entries: check them one after another, approve or reject, roster corrections |
 | `/events/athletes` | Athlete directory and document review |
 | `/events/categories` | Sports, categories, fees, capacity and eligibility rules |
-| `/events/draws` | Draws, schedules, match scores and publishing |
+| `/events/draws` | Matches: make and publish draws, set match times, enter scores |
 | `/events/policy` | Registration policy documents |
 | `/events/audit` | Activity history |
 | `/events/settings` | Event settings |
@@ -44,6 +44,28 @@ The app opens on `/login` when signed out. Use the same email and password as yo
 `NEXT_PUBLIC_API_BASE_URL` configures the My Jalna authentication API. `CARNIVAL_API_URL` optionally configures a separate server-side Carnival backend origin. Both default to the existing Jalna backend; use origins without `/api/carnival/v1`.
 
 Sports API calls go through this application's `/api/carnival/v1` proxy. No municipal complaints, staff, teams or reporting pages are included. See [integration notes](docs/CARNIVAL_WEB.md) for endpoint behavior, backend contract limitations and isolated fixture testing.
+
+## Try the screens without a backend
+
+```sh
+npm run dev:mock
+```
+
+Open [localhost:3001/events/draws](http://localhost:3001/events/draws). Every Sports Fest call is answered inside the browser with pretend data, so no real server, sign-in or data is involved. Changes live in that tab's session storage and vanish when you reset. Pick a case with the panel at the bottom-left, or add `?mock=` to the address:
+
+| Case (`?mock=`) | What it shows |
+| --- | --- |
+| `not-started` | Registration has not opened, no players |
+| `no-players` | Registration open, nobody registered yet |
+| `open` (default) | Registration open, entries coming in, some waiting for a check |
+| `closed` | Registration closed: categories ready to draw, drawn, timed and published |
+| `live` | Event running: matches today to score, some already scored |
+| `over` | Event over: every score entered, winners listed |
+| `participant` | A participant's own entries and published fixtures |
+| `old-rule` | The old server rule: unpaid or pending entries block a draw |
+| `slow` / `server-error` | Two seconds per call / every call fails |
+
+Registration, payment and file uploads are not simulated. The mock code is in `src/lib/carnival/mock/` and is only loaded when `NEXT_PUBLIC_CARNIVAL_MOCK=1`.
 
 ## Verify
 

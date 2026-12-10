@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack --port 3000",
+    "dev:mock": "NEXT_PUBLIC_CARNIVAL_MOCK=1 NEXT_DIST_DIR=.next-mock next dev --turbopack --port 3001",
     "build": "next build",
     "start": "next start --port 3000",
     "lint": "next lint",

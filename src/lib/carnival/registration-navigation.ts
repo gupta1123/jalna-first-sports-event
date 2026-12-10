@@ -51,3 +51,14 @@ export function registrationReviewOrigin(back: string) {
     href: paths[source] + (params.size ? `?${params}` : ""),
   };
 }
+
+/**
+ * Opens an entry to check, and keeps going through the entries still waiting after each decision.
+ * `event` limits the run to one category; `done` is where to go when none are left (an organizer page).
+ */
+export function reviewQueueHref(id: string, options: { event?: string; done?: string } = {}) {
+  const params = new URLSearchParams({ back: paths.registrations, queue: "1" });
+  if (options.event) params.set("event", options.event);
+  if (options.done?.startsWith("/events")) params.set("done", options.done);
+  return `${paths.registrations}/${encodeURIComponent(id)}?${params}`;
+}

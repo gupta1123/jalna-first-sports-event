@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Pencil,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,10 +17,11 @@ import {
   requestCarnival,
 } from "@/lib/carnival/api";
 import { ageOn, paymentOf, playerName, textValue } from "@/lib/carnival/model";
-import type { registrationReviewOrigin } from "@/lib/carnival/registration-navigation";
+import { nextInQueue, reviewQueue } from "@/lib/carnival/flow";
+import { reviewQueueHref, type registrationReviewOrigin } from "@/lib/carnival/registration-navigation";
 import type { Athlete, JsonRecord } from "@/lib/carnival/types";
 import { AthleteEditor } from "./athlete-editor";
-import { RefreshWorkspaceButton, useCarnivalAdmin } from "./admin-context";
+import { useCarnivalAdmin } from "./admin-context";
 import {
   DocumentReviewer,
   fileLabelKey,
@@ -29,7 +31,6 @@ import {
 import type { FileKind } from "./document-preview";
 import { ConfirmAction, Empty, StateBadge } from "./shared";
 import { useEventsT } from "./i18n";
-import { PageBackLink } from "./page-back-link";
 
 type ReviewAction = {
   action: string;
@@ -82,26 +83,52 @@ function reviewItems(
   });
 }
 
+/** Set when entries are being checked one after another: where the run is limited to, and where it ends. */
+export type CheckRun = { on: boolean; event: string; done: string };
+
 export function RegistrationReview({
   id,
   origin,
+  run = { on: false, event: "", done: "" },
 }: {
   id: string;
   origin: ReturnType<typeof registrationReviewOrigin>;
+  run?: CheckRun;
 }) {
   const { workspace, publicData, refresh } = useCarnivalAdmin();
+  const router = useRouter();
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [editing, setEditing] = useState<Athlete | null>(null);
   const [checking, setChecking] = useState(false);
+  const [approving, setApproving] = useState(false);
   const [viewing, setViewing] = useState("");
   const checklistHeading = useRef<HTMLHeadingElement>(null);
   const { t, status, date, money, eventLabel } = useEventsT();
-  const backLabel = t("review.backTo", { page: t(`nav.${origin.source}`) });
   const entry = workspace.registrations.find((r) => r.id === id);
+  // The entries still waiting for a decision, so the next one can open after this one is decided or skipped.
+  const waitingIds = reviewQueue(workspace.registrations, run.event || undefined);
+  const nextId = nextInQueue(waitingIds, id);
+  const endHref = run.done.startsWith("/events") ? run.done : origin.href;
+  const goNext = () => {
+    if (!nextId) toast.success(t("fl.queue.finished"));
+    router.push(nextId ? reviewQueueHref(nextId, { event: run.event, done: run.done }) : endHref);
+  };
+  // While checking entries one after another, approving needs no extra box: one click and the next entry opens.
+  const approveNow = async () => {
+    setApproving(true);
+    try {
+      await carnivalAction("reviewRegistration", { id, decision: "approve" });
+      await refresh();
+      toast.success(t("common.changeSaved"));
+      goNext();
+    } catch (error) {
+      toast.error(errorMessage(error));
+      setApproving(false);
+    }
+  };
   if (!entry)
     return (
       <div className="space-y-4">
-        <PageBackLink href={origin.href} label={backLabel} />
         <Empty title={t("review.notFound")} description={t("review.notFoundHint")} />
       </div>
     );
@@ -191,18 +218,24 @@ export function RegistrationReview({
 
   return (
     <div className="space-y-4 pb-4">
-      <nav className="flex flex-wrap items-center justify-between gap-x-3">
-        <PageBackLink href={origin.href} label={backLabel} />
-        <RefreshWorkspaceButton onRefresh={refresh} />
-      </nav>
+      {run.on && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/40 bg-primary/5 px-4 py-3 text-sm">
+          <p className="font-medium">{t("fl.queue.bar", { count: waitingIds.length })}</p>
+          <div className="flex items-center gap-2">
+            {nextId && (
+              <Button size="sm" variant="outline" onClick={goNext}>
+                {t("fl.queue.skip")}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" asChild>
+              <a href={endHref}>{t("fl.queue.stop")}</a>
+            </Button>
+          </div>
+        </div>
+      )}
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 border-b pb-3">
         <div className="min-w-0">
-          <h1 className="break-words text-2xl font-semibold tracking-tight">
-            {entry.name ||
-              entry.athletes.map(playerName).join(" & ") ||
-              entry.id}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {[
               entry.id,
               eventLabel(entry.event),
@@ -284,16 +317,18 @@ export function RegistrationReview({
                   <Button
                     size="sm"
                     variant={readyToApprove ? "default" : "ghost"}
-                    disabled={!readyToApprove}
+                    disabled={!readyToApprove || approving}
                     title={!readyToApprove ? t("rv.approveBlocked") : undefined}
                     onClick={() =>
-                      setAction({
-                        action: "reviewRegistration",
-                        payload: { id, decision: "approve" },
-                        title: t("review.approveTitle"),
-                        description: t("review.approveDesc"),
-                        label: t("review.approveLabel"),
-                      })
+                      run.on
+                        ? void approveNow()
+                        : setAction({
+                            action: "reviewRegistration",
+                            payload: { id, decision: "approve" },
+                            title: t("review.approveTitle"),
+                            description: t("review.approveDesc"),
+                            label: t("review.approveLabel"),
+                          })
                     }
                   >
                     <CheckCircle2 aria-hidden="true" className="size-4" />
@@ -653,6 +688,7 @@ export function RegistrationReview({
               });
             await refresh();
             toast.success(t("common.changeSaved"));
+            if (run.on && action.action === "reviewRegistration") goNext();
           }}
         />
       )}

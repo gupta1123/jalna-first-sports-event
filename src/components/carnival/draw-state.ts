@@ -18,12 +18,17 @@ export function drawReadiness(entries: Entry[]): Readiness {
   };
 }
 
-/** The first thing stopping a draw from being generated, or null when it can be. */
+/**
+ * The first thing stopping a draw from being generated, or null when it can be.
+ * Two eligible entries are enough: anyone still waiting for review or payment is simply left out of this draw.
+ * Pending entries are only named as the blocker when they are why there are too few players.
+ */
 export function drawBlocker(r: Readiness): Blocker | null {
+  if (r.eligible > 128) return "many";
+  if (r.eligible >= 2) return null;
   if (r.review > 0) return "review";
   if (r.unpaid > 0) return "payment";
-  if (r.eligible < 2) return "few";
-  return r.eligible > 128 ? "many" : null;
+  return "few";
 }
 
 export function drawStatus(input: { manual: boolean; published?: boolean; hasDraw: boolean; readiness: Readiness; entryCount?: number }): DrawStatus {

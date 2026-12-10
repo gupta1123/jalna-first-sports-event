@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import {
   Children,
@@ -69,12 +70,14 @@ export function NativeSelect({
   onChange,
   children,
   disabled,
+  className,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   children: ReactNode;
   disabled?: boolean;
+  className?: string;
 }) {
   const emptyValue = "__carnival_empty_option__";
   const options = Children.toArray(children).filter(
@@ -100,7 +103,7 @@ export function NativeSelect({
       onValueChange={(next) => onChange(next === emptyValue ? "" : next)}
       disabled={disabled}
     >
-      <SelectTrigger aria-label={label} className="w-full min-w-0">
+      <SelectTrigger aria-label={label} className={cn("min-w-0", className ?? "w-full")}>
         <SelectValue placeholder={label} />
       </SelectTrigger>
       <SelectContent>

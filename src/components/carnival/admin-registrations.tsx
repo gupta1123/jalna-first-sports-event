@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import {
   Download,
+  IndianRupee,
   ListFilter,
   Search,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -21,7 +21,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { makeCsv, playerName, paymentOf } from "@/lib/carnival/model";
-import { organizerHref, queryPage, queryText, registrationReviewHref, type PageQuery } from "@/lib/carnival/registration-navigation";
+import { reviewQueue } from "@/lib/carnival/flow";
+import { organizerHref, queryPage, queryText, registrationReviewHref, reviewQueueHref, type PageQuery } from "@/lib/carnival/registration-navigation";
 import type { CarnivalRegistration } from "@/lib/carnival/types";
 import { cn } from "@/lib/utils";
 import { useCarnivalAdmin } from "./admin-context";
@@ -263,44 +264,21 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
     );
   }
 
+  const waiting = reviewQueue(registrations);
   return (
     <div className="space-y-4">
-      {/* ---------- Registrations ---------- */}
-      <Card className="gap-0 py-0">
-        <CardContent className="space-y-4 p-5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <h2 className="text-lg font-semibold">
-              {t("list.title")}{" "}
-              <span className="text-sm font-normal text-muted-foreground tabular-nums">
-                {filtered.length === registrations.length
-                  ? registrations.length
-                  : `${filtered.length} / ${registrations.length}`}
-              </span>
-            </h2>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                title={t("list.exportHint")}
-                onClick={() => exportEntries(false)}
-              >
-                <Download className="size-4" />
-                {t("list.drawRoster")}
+      {/* ---------- Registrations: one toolbar line, then the table ---------- */}
+      <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            {waiting.length > 0 && (
+              <Button asChild>
+                <Link href={reviewQueueHref(waiting[0], { done: "/events/registrations" })}>
+                  {t("fl.open.check")}
+                  <span className="rounded-full bg-primary-foreground px-1.5 text-[11px] leading-5 text-primary">{waiting.length}</span>
+                </Link>
               </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                title={t("list.exportHint")}
-                onClick={() => exportEntries(true)}
-              >
-                <Download className="size-4" />
-                {t("list.finance")}
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-2 lg:flex-row">
-            <div className="relative flex-1">
+            )}
+            <div className="relative min-w-48 flex-1">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label={t("list.searchAria")}
@@ -310,41 +288,39 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
                 onChange={(e) => withReset(setSearch)(e.target.value)}
               />
             </div>
-            <div className="grid grid-cols-2 gap-2 lg:flex">
-              <div className="lg:w-44">
-                <NativeSelect
-                  label={t("list.filterBy", { label: t("filter.sport") })}
-                  value={sport}
-                  onChange={(value) => {
-                    setSport(value);
-                    setCategory("");
-                    setPage(1);
-                  }}
-                >
-                  <option value="">{t("common.allSports")}</option>
-                  {sports.map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {content(s.name)}
+            <div className="w-36">
+              <NativeSelect
+                label={t("list.filterBy", { label: t("filter.sport") })}
+                value={sport}
+                onChange={(value) => {
+                  setSport(value);
+                  setCategory("");
+                  setPage(1);
+                }}
+              >
+                <option value="">{t("common.allSports")}</option>
+                {sports.map((s) => (
+                  <option key={s.name} value={s.name}>
+                    {content(s.name)}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="w-44">
+              <NativeSelect
+                label={t("list.filterBy", { label: t("filter.category") })}
+                value={category}
+                onChange={withReset(setCategory)}
+              >
+                <option value="">{t("list.allCategories")}</option>
+                {categories
+                  .filter((c) => !sport || c.event.split("|")[0] === sport)
+                  .map((c) => (
+                    <option key={c.event} value={c.event}>
+                      {sport ? content(c.name) : eventLabel(c.event)}
                     </option>
                   ))}
-                </NativeSelect>
-              </div>
-              <div className="lg:w-48">
-                <NativeSelect
-                  label={t("list.filterBy", { label: t("filter.category") })}
-                  value={category}
-                  onChange={withReset(setCategory)}
-                >
-                  <option value="">{t("list.allCategories")}</option>
-                  {categories
-                    .filter((c) => !sport || c.event.split("|")[0] === sport)
-                    .map((c) => (
-                      <option key={c.event} value={c.event}>
-                        {sport ? content(c.name) : eventLabel(c.event)}
-                      </option>
-                    ))}
-                </NativeSelect>
-              </div>
+              </NativeSelect>
             </div>
             <Button
               variant={showMore ? "secondary" : "outline"}
@@ -359,6 +335,15 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
                 </span>
               )}
             </Button>
+            <Button size="icon" variant="outline" title={`${t("list.drawRoster")}. ${t("list.exportHint")}`} aria-label={t("list.drawRoster")} onClick={() => exportEntries(false)}>
+              <Download className="size-4" />
+            </Button>
+            <Button size="icon" variant="outline" title={`${t("list.finance")}. ${t("list.exportHint")}`} aria-label={t("list.finance")} onClick={() => exportEntries(true)}>
+              <IndianRupee className="size-4" />
+            </Button>
+            <span className="text-sm tabular-nums text-muted-foreground">
+              {filtered.length === registrations.length ? registrations.length : `${filtered.length} / ${registrations.length}`}
+            </span>
           </div>
 
           {showMore && (
@@ -548,8 +533,7 @@ export function AdminRegistrations({ query }: { query: PageQuery }) {
               )}
             </>
           )}
-        </CardContent>
-      </Card>
+      </div>
 
     </div>
   );

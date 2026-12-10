@@ -45,8 +45,11 @@ const entry = (reviewStatus, extra = {}) => ({ reviewStatus, registrationStatus:
 test("readiness explains what blocks a draw before anyone clicks", () => {
   const r = drawReadiness([entry("approved"), entry("approved"), entry("pending_review"), entry("approved", { fee: 500, paymentStatus: "pending" }), entry("approved", { fee: 500, paymentStatus: "paid" }), entry("pending_review", { registrationStatus: "withdrawn" }), entry("rejected")]);
   assert.deepEqual(r, { eligible: 3, review: 1, unpaid: 1 });
-  assert.equal(drawBlocker(r), "review");
-  assert.equal(drawBlocker({ eligible: 3, review: 0, unpaid: 1 }), "payment");
+  // Three eligible players are enough; the pending and unpaid ones are left out.
+  assert.equal(drawBlocker(r), null);
+  assert.equal(drawBlocker({ eligible: 2, review: 1, unpaid: 1 }), null);
+  assert.equal(drawBlocker({ eligible: 1, review: 1, unpaid: 0 }), "review");
+  assert.equal(drawBlocker({ eligible: 0, review: 0, unpaid: 1 }), "payment");
   assert.equal(drawBlocker({ eligible: 1, review: 0, unpaid: 0 }), "few");
   assert.equal(drawBlocker({ eligible: 129, review: 0, unpaid: 0 }), "many");
   assert.equal(drawBlocker({ eligible: 2, review: 0, unpaid: 0 }), null);

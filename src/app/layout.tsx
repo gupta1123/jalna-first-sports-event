@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { LanguageProvider } from "@/components/LanguageProvider";
 import { AccentInit } from "@/components/AccentInit";
+import { MockPanel } from "@/components/MockPanel";
 // Accent is initialized globally to persist selections across sessions.
 
 const geistSans = Geist({
@@ -53,6 +54,7 @@ export default function RootLayout({
           <AccentInit />
           <LanguageProvider>{children}</LanguageProvider>
           <Toaster position="top-center" />
+          {process.env.NEXT_PUBLIC_CARNIVAL_MOCK === "1" && <MockPanel />}
         </ThemeProvider>
       </body>
     </html>

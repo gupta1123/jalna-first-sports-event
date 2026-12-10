@@ -10,5 +10,6 @@ export default async function RegistrationReviewPage({
 }) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const origin = registrationReviewOrigin(queryText(query, "back"));
-  return <RegistrationReview key={id} id={id} origin={origin} />;
+  const run = { on: queryText(query, "queue") === "1", event: queryText(query, "event"), done: queryText(query, "done") };
+  return <RegistrationReview key={id} id={id} origin={origin} run={run} />;
 }

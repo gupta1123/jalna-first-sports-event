@@ -31,6 +31,16 @@ export async function requestCarnival<T>(
   path = "",
   init?: RequestInit,
 ): Promise<T> {
+  if (process.env.NEXT_PUBLIC_CARNIVAL_MOCK === "1") {
+    // A pretend backend in the browser, for trying screens without a real server.
+    try {
+      return await (await import("./mock/server")).mockRequest<T>(path, init);
+    } catch (error) {
+      const status = (error as { status?: number }).status;
+      if (typeof status === "number") throw new CarnivalError((error as Error).message, status);
+      throw error;
+    }
+  }
   const response = await fetch(`${CARNIVAL_ROOT}${path}`, {
     ...init,
     credentials: "same-origin",

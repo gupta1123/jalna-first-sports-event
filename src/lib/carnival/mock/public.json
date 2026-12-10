@@ -1,0 +1,792 @@
+{
+  "event": {
+    "id": "jalna-sports-fest-2027-season-1",
+    "title": "Sports Fest \u2014 local test data",
+    "publicName": "Jalna Sports Carnival",
+    "season": "Season 1",
+    "dates": {
+      "start": "2027-01-08",
+      "end": "2027-01-10",
+      "timezone": "Asia/Kolkata"
+    },
+    "venue": {
+      "name": "Krida Sankul",
+      "city": "Jalna",
+      "state": "Maharashtra",
+      "country": "India"
+    },
+    "organizer": "Jalna First Citizen Forum",
+    "registration": {
+      "opensAt": "2026-01-01T00:00:00+05:30",
+      "closesAt": "2027-12-25T23:59:59+05:30",
+      "channel": "MyJalna mobile app",
+      "status": "open"
+    },
+    "ageReferenceDate": "2026-12-18",
+    "overview": "One city. Eight sports. A stage for every champion. Come for the competition. Stay for the spirit.",
+    "homepage": {
+      "headline": "Let Jalna play.",
+      "eyebrow": "The city is ready. Are you?",
+      "tagline": "A city that plays. A community that grows.",
+      "slogan": "\u0915\u093e\u0930\u0923 \u091c\u093e\u0932\u0928\u093e \u092a\u0939\u093f\u0932\u0902!",
+      "highlights": [
+        "Eight sports",
+        "Three days",
+        "One city"
+      ]
+    },
+    "purpose": [
+      "Make Krida Sankul more visible, accessible and actively used by schools, families and athletes.",
+      "Discover U-14 and U-17 talent and connect emerging athletes to coaches, academies and further training.",
+      "Bring all ages together through open competitions, teamwork and healthy participation."
+    ],
+    "generalRules": [
+      "Registration is through the MyJalna mobile app only.",
+      "Age is measured on 18 December 2026. Under-14 and Under-17 athletes must not have reached the applicable age on that date.",
+      "Every athlete needs a name, mobile number, date of birth, gender, photo, and age-proof document.",
+      "Guardian consent and a consent document are required for each athlete under 18.",
+      "An athlete may enter different eligible sports or categories, but may not enter the same sport/category twice.",
+      "Sport formats and playing conditions are drafts until approved by the organizers.",
+      "Published draws, fixtures, and results are shown when available."
+    ],
+    "registrationSteps": [
+      {
+        "title": "Choose a sport",
+        "summary": "Browse sports, categories, rules, and fees."
+      },
+      {
+        "title": "Register in MyJalna",
+        "summary": "Sign in with your MyJalna account and submit the athletes in the mobile app."
+      },
+      {
+        "title": "Follow the fixtures",
+        "summary": "Return here for published fixtures and results."
+      }
+    ],
+    "scheduleOutline": [
+      {
+        "date": "2027-01-08",
+        "title": "Opening rounds",
+        "summary": "Opening rounds and concurrent competition."
+      },
+      {
+        "date": "2027-01-09",
+        "title": "Quarterfinals",
+        "summary": "Brackets progress through the quarterfinals."
+      },
+      {
+        "date": "2027-01-10",
+        "title": "Finals and recognition",
+        "summary": "Late-stage matches, finals, and recognition."
+      }
+    ],
+    "assets": {
+      "logo": "/jalna-first.png",
+      "heroImage": "/court.jpg"
+    }
+  },
+  "sports": [
+    {
+      "name": "Cricket",
+      "icon": "cricket",
+      "description": "Big hits. Bigger team spirit.",
+      "entryType": "team",
+      "formats": [
+        "4 overs per side",
+        "6 overs per side",
+        "8 overs per side"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Cricket|Open Men",
+          "name": "Open Men",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 8,
+          "rosterMax": 8,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Cricket|Open Women",
+          "name": "Open Women",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 8,
+          "rosterMax": 8,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Football",
+      "icon": "football",
+      "description": "Fast feet. One shared goal.",
+      "entryType": "team",
+      "formats": [
+        "2 \u00d7 5 minutes",
+        "2 \u00d7 8 minutes",
+        "2 \u00d7 12 / 15 minutes"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Football|Open Men",
+          "name": "Open Men",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 7,
+          "rosterMax": 7,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Basketball",
+      "icon": "basketball",
+      "description": "Own the court. Lift your team.",
+      "entryType": "team",
+      "formats": [
+        "1 \u00d7 5 minutes",
+        "1 \u00d7 10 minutes",
+        "3 \u00d7 6 / 7 minutes"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Basketball|Open Men",
+          "name": "Open Men",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 7,
+          "rosterMax": 7,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Basketball|Open Women",
+          "name": "Open Women",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 7,
+          "rosterMax": 7,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Lawn Tennis",
+      "icon": "tennis",
+      "description": "Every point is a new beginning.",
+      "entryType": "individual_or_pair",
+      "formats": [
+        "10-point match tiebreak",
+        "1 FAST4 set",
+        "Best of 3 FAST4 sets"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": [
+        null,
+        null
+      ],
+      "categories": [
+        {
+          "event": "Lawn Tennis|Under-14 Boys",
+          "name": "Under-14 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Lawn Tennis|Under-14 Girls",
+          "name": "Under-14 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Lawn Tennis|Under-17 Boys",
+          "name": "Under-17 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Lawn Tennis|Under-17 Girls",
+          "name": "Under-17 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Lawn Tennis|Open Men",
+          "name": "Open Men",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 500,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Lawn Tennis|Open Mixed Doubles",
+          "name": "Open Mixed Doubles",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "pair",
+          "entryType": "pair",
+          "rosterMin": 2,
+          "rosterMax": 2,
+          "genderRule": "mixed",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Kho-Kho",
+      "icon": "kho",
+      "description": "Rooted in tradition. Built on speed.",
+      "entryType": "team",
+      "formats": [
+        "1 inning \u00b7 4-minute turns",
+        "1 inning \u00b7 6-minute turns",
+        "2 innings \u00b7 7-minute turns"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Kho-Kho|Under-14 Boys",
+          "name": "Under-14 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 12,
+          "rosterMax": 12,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Kho-Kho|Under-14 Girls",
+          "name": "Under-14 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 12,
+          "rosterMax": 12,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Kho-Kho|Under-17 Boys",
+          "name": "Under-17 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 12,
+          "rosterMax": 12,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Kho-Kho|Under-17 Girls",
+          "name": "Under-17 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "team",
+          "entryType": "team",
+          "rosterMin": 12,
+          "rosterMax": 12,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Chess",
+      "icon": "chess",
+      "description": "Make your next move count.",
+      "entryType": "individual_or_pair",
+      "formats": [
+        "2 games \u00b7 5 min/player",
+        "2 games \u00b7 15 min/player",
+        "2 games \u00b7 20 / 25 min/player"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Chess|Under-14 Boys",
+          "name": "Under-14 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Chess|Under-14 Girls",
+          "name": "Under-14 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Chess|Under-17 Boys",
+          "name": "Under-17 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Chess|Under-17 Girls",
+          "name": "Under-17 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Chess|Open Combined",
+          "name": "Open Combined",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 500,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "any",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Archery",
+      "icon": "archery",
+      "description": "Find your focus. Hit your mark.",
+      "entryType": "individual_or_pair",
+      "formats": [
+        "3 arrows per archer",
+        "9 arrows per archer",
+        "Up to 15 arrows \u00b7 set scoring"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": null,
+      "categories": [
+        {
+          "event": "Archery|Under-14 Boys",
+          "name": "Under-14 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Archery|Under-14 Girls",
+          "name": "Under-14 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Archery|Under-17 Boys",
+          "name": "Under-17 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Archery|Under-17 Girls",
+          "name": "Under-17 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    },
+    {
+      "name": "Table Tennis",
+      "icon": "tt",
+      "description": "Small table. Extraordinary reflexes.",
+      "entryType": "individual_or_pair",
+      "formats": [
+        "1 game to 11",
+        "Best of 3 games",
+        "Best of 5 games"
+      ],
+      "draftFormat": true,
+      "prizes": [
+        null,
+        null
+      ],
+      "mixedDoublesPrizes": [
+        null,
+        null
+      ],
+      "categories": [
+        {
+          "event": "Table Tennis|Under-14 Boys",
+          "name": "Under-14 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Table Tennis|Under-14 Girls",
+          "name": "Under-14 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 14,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Table Tennis|Under-17 Boys",
+          "name": "Under-17 Boys",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Table Tennis|Under-17 Girls",
+          "name": "Under-17 Girls",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 0,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "female",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": 17,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Table Tennis|Open Men",
+          "name": "Open Men",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 500,
+          "feeCurrency": "INR",
+          "feeUnit": "athlete",
+          "entryType": "individual",
+          "rosterMin": 1,
+          "rosterMax": 1,
+          "genderRule": "male",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        },
+        {
+          "event": "Table Tennis|Open Mixed Doubles",
+          "name": "Open Mixed Doubles",
+          "enabled": true,
+          "rulesApproved": true,
+          "registrationOpen": true,
+          "fee": 1000,
+          "feeCurrency": "INR",
+          "feeUnit": "pair",
+          "entryType": "pair",
+          "rosterMin": 2,
+          "rosterMax": 2,
+          "genderRule": "mixed",
+          "ageReferenceDate": "2026-12-18",
+          "maxAge": null,
+          "rulesText": "",
+          "rulesStatus": "approved"
+        }
+      ]
+    }
+  ],
+  "settings": {},
+  "draws": [],
+  "admin": false
+}
