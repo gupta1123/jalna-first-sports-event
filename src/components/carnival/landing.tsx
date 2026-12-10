@@ -3,7 +3,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import Link from "next/link";
 import useSWR from "swr";
-import { ArrowRight, CalendarDays, MapPin, Swords, Trophy, Users, ShieldCheck } from "lucide-react";
+import { ArrowRight, CalendarDays, MapPin, Swords, Trophy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -57,7 +57,7 @@ export function CarnivalLanding() {
 }
 
 function Overview({ data }: { data: PublicCarnival }) {
-  const { event, sports } = data;
+  const { event } = data;
   const stage = event.stage;
   const afterRegistration = stage === "event_running" || stage === "event_over";
   const stageLabel = stage
@@ -78,15 +78,7 @@ function Overview({ data }: { data: PublicCarnival }) {
               </p>
             </div>
           </div>
-          <div className="space-y-2">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Let Jalna play.
-            </h1>
-            <p className="font-medium">{event.title}</p>
-            <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-              {event.overview}
-            </p>
-          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{event.title}</h1>
           <div className="flex flex-wrap gap-3 text-sm text-muted-foreground">
             <span className="flex items-center gap-2 rounded-md border bg-muted/30 px-3 py-2">
               <CalendarDays className="size-4" />
@@ -104,7 +96,7 @@ function Overview({ data }: { data: PublicCarnival }) {
               <Link
                 href={afterRegistration ? "/sports-fest/draws" : "/sports-fest/sports"}
               >
-                {afterRegistration ? "Fixtures & results" : "Explore sports & rules"}
+                {afterRegistration ? "Fixtures & results" : "Explore sports"}
               </Link>
             </Button>
             <Button variant="outline" asChild>
@@ -124,48 +116,9 @@ function Overview({ data }: { data: PublicCarnival }) {
           </p>
         </CardContent>
       </Card>
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold tracking-tight">How it works</h2>
-        <div className="grid gap-4 lg:grid-cols-3">
-        {[
-          {
-            icon: Trophy,
-            title: "1. Pick a sport",
-            description: `Choose from ${sports.length} sports. Each category shows who can play, team size and the fee.`,
-          },
-          {
-            icon: Users,
-            title: "2. Add the athletes",
-            description:
-              "Register yourself, your child or your team in the My Jalna app. Upload a photo and age proof for each athlete.",
-          },
-          {
-            icon: ShieldCheck,
-            title: "3. Pay and track",
-            description:
-              "Pay the fee online. Under My registrations you can see document checks, approval and payment.",
-          },
-        ].map((item) => (
-          <Card key={item.title}>
-            <CardContent className="flex items-start gap-3">
-              <span className="rounded-lg bg-muted p-3">
-                <item.icon className="size-5" />
-              </span>
-              <div>
-                <h3 className="font-semibold">{item.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                  {item.description}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-        </div>
-      </section>
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {[
           { href: "/sports-fest/sports", icon: Trophy, title: "Sports & categories", description: "Who can play, team size, fees and prizes." },
-          { href: "/sports-fest/rules", icon: ShieldCheck, title: "Rules", description: "What to know before you register." },
           { href: "/sports-fest/schedule", icon: CalendarDays, title: "Schedule", description: "The competition days at a glance." },
           { href: "/sports-fest/draws", icon: Swords, title: "Fixtures & results", description: "Published draws and match results." },
         ].map((item) => (
@@ -433,38 +386,6 @@ function CategoryTile({ category, open }: { category: CategoryRule; open: boolea
         <p className="whitespace-pre-line text-sm text-muted-foreground">{category.rulesText}</p>
       )}
     </div>
-  );
-}
-
-export function EventRules() {
-  return (
-    <WithPublicEvent>
-      {({ event }) => (
-        <div className="space-y-6">
-          <PageHeading
-            eyebrow="Before you register"
-            title="Rules"
-            description="Each category also has its own rules, listed under Sports & categories."
-          />
-        <Card>
-          <CardHeader>
-            <CardTitle>General rules</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="list-disc space-y-3 pl-5 text-sm leading-relaxed text-muted-foreground">
-              {event.generalRules?.map((rule) => (
-                  <li key={rule}>{rule}</li>
-                ))}
-            </ul>
-            <p className="mt-5 text-sm text-muted-foreground">
-              Review the active consent policy during registration. Category
-              rules and availability are checked again when you submit.
-            </p>
-          </CardContent>
-        </Card>
-        </div>
-      )}
-    </WithPublicEvent>
   );
 }
 

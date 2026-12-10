@@ -1,16 +1,6 @@
-import { EventRules } from "@/components/carnival/landing";
-import { SettingsBackLink } from "@/components/carnival/page-back-link";
+import { redirect } from "next/navigation";
 
-export default async function RulesPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ from?: string | string[] }>;
-}) {
-  const { from } = await searchParams;
-  return (
-    <>
-      {from === "settings" && <SettingsBackLink />}
-      <EventRules />
-    </>
-  );
+// The rules page is hidden. Old links and bookmarks go to the Sports Fest page.
+export default function RulesPage() {
+  redirect("/sports-fest");
 }

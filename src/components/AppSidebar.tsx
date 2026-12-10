@@ -6,7 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
-import { BookOpen, CalendarDays, ChevronRight, ChevronsUpDown, ClipboardList, Clock, PenLine, Home, History, LayoutDashboard, LogIn, LogOut, Settings, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChevronsUpDown, ClipboardList, Clock, PenLine, Home, History, LayoutDashboard, LogIn, LogOut, Settings, ShieldCheck, SlidersHorizontal, Swords, Trophy, Users, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { carnivalSWRConfig, getAdminWorkspace, getCarnivalMe, getPublicCarnival } from "@/lib/carnival/api";
@@ -50,7 +50,6 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
   const event: Item[] = [
     { href: "/sports-fest", label: "Overview", icon: Home, exact: true },
     { href: "/sports-fest/sports", label: "Sports & categories", icon: Trophy },
-    { href: "/sports-fest/rules", label: "Rules", icon: BookOpen },
     { href: "/sports-fest/schedule", label: "Schedule", icon: CalendarDays },
     { href: "/sports-fest/draws", label: "Fixtures & results", icon: Swords },
   ];
@@ -58,10 +57,10 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
   // Everything that is set once, or looked at rarely, is folded away under Setup.
   const organizer: Item[] = [
     { href: "/events", label: t("nav.overview"), icon: LayoutDashboard, exact: true },
-    { href: "/events/registrations", label: `1. ${t("nav.registrations")}`, icon: ClipboardList, count: needsReview || undefined },
-    { href: "/events/draws?tab=draws", label: `2. ${t("fl.tab.draws")}`, icon: Swords, tab: "draws" },
-    { href: "/events/draws?tab=times", label: `3. ${t("fl.tab.times")}`, icon: Clock, tab: "times" },
-    { href: "/events/draws?tab=scores", label: `4. ${t("fl.tab.scores")}`, icon: PenLine, tab: "scores" },
+    { href: "/events/registrations", label: t("nav.registrations"), icon: ClipboardList, count: needsReview || undefined },
+    { href: "/events/draws?tab=draws", label: t("fl.tab.draws"), icon: Swords, tab: "draws" },
+    { href: "/events/draws?tab=times", label: t("fl.tab.times"), icon: Clock, tab: "times" },
+    { href: "/events/draws?tab=scores", label: t("fl.tab.scores"), icon: PenLine, tab: "scores" },
   ];
   const setup: Item[] = [
     { href: "/events/categories", label: t("nav.categories"), icon: SlidersHorizontal },
@@ -77,7 +76,6 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
     if (item.tab) return pathname === "/events/draws" && (tab || "draws") === item.tab;
     return pathname === item.href || (!item.exact && pathname.startsWith(`${item.href}/`));
   };
-  const setupOpen = setup.some((item) => isActive(item));
 
   return (
     <Sidebar {...props}>
@@ -118,26 +116,21 @@ export function AppSidebar(props: ComponentProps<typeof Sidebar>) {
         ))}
         {inOrganizerWorkspace && (
           <SidebarGroup>
-            <details open={setupOpen || undefined} className="group/setup">
-              <summary className="flex h-8 cursor-pointer list-none items-center gap-2 rounded-md px-2 text-xs font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
-                <ChevronRight className="size-3 transition-transform group-open/setup:rotate-90" />
-                {t("nav.setup")}
-              </summary>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {setup.map((item) => (
-                    <SidebarMenuItem key={item.href}>
-                      <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
-                        <Link href={item.href}>
-                          <item.icon className="size-4" />
-                          <span>{item.label}</span>
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </details>
+            <p className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{t("nav.setup")}</p>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {setup.map((item) => (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.label}>
+                      <Link href={item.href}>
+                        <item.icon className="size-4" />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
           </SidebarGroup>
         )}
         {inOrganizerWorkspace && publicData && (

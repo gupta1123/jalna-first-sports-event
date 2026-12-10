@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, CalendarDays, Swords } from "lucide-react";
+import { ArrowRight, CalendarDays, Swords } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -32,13 +32,12 @@ export function SettingsPublicPages() {
   const { t } = useEventsT();
   const pages = [
     { href: "/sports-fest/draws", label: "settings.publicFixtures", icon: Swords },
-    { href: "/sports-fest/rules", label: "settings.publicRules", icon: BookOpen },
     { href: "/sports-fest/schedule", label: "settings.publicSchedule", icon: CalendarDays },
   ];
   return (
     <nav aria-labelledby="settings-public-pages" className="space-y-2">
       <h2 id="settings-public-pages" className="font-semibold">{t("settings.publicPages")}</h2>
-      <ul className="grid gap-2 sm:grid-cols-3">
+      <ul className="grid gap-2 sm:grid-cols-2">
         {pages.map(({ href, label, icon: Icon }) => (
           <li key={href}>
             <Link href={{ pathname: href, query: { from: "settings" } }} className="flex min-h-10 items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
