@@ -1,0 +1,340 @@
+import { categoryGroups, filterRows, fromPaise, number, paymentNotes, rupees } from "./payments.mjs";
+
+const $ = selector => document.querySelector(selector);
+const $$ = selector => document.querySelectorAll(selector);
+const query = $("#query");
+const sport = $("#sport");
+const category = $("#category");
+const categoryMenu = $("#category-menu");
+const categorySearch = $("#category-search");
+const categoryOptions = $("#category-options");
+const includeEmpty = $("#include-empty");
+const toggleFilters = $("#toggle-filters");
+const mobileSort = $("#mobile-sort");
+const records = $(".records");
+const pageSize = 20;
+const clock = new Intl.DateTimeFormat("en-IN", {
+  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+let report;
+let categoryChoices = [];
+let status = "All";
+let page = 0;
+let sort = "id";
+let direction = -1;
+
+function updateFilters(categories) {
+  const current = sport.value;
+  const options = report.bySport.map(item => new Option(item.name + " (" + number(item[status]) + ")", item.name));
+  sport.replaceChildren(new Option("All sports", ""), ...options);
+  if (options.some(option => option.value === current)) sport.value = current;
+
+  categoryChoices = categories;
+  const selected = categories.find(item => item.event === category.value);
+  category.value = selected?.event ?? "";
+  const label = sport.value ? selected?.name : selected?.event.replace("|", " · ");
+  category.title = selected ? label + " (" + number(selected[status]) + ")" : "All categories";
+  category.setAttribute("aria-label", "Category, " + category.title);
+  category.querySelector("span").textContent = category.title;
+  if (categoryMenu.matches(":popover-open")) renderCategories();
+}
+
+function categoryOption(label, value, count) {
+  const option = document.createElement("button");
+  option.value = value;
+  option.setAttribute("aria-pressed", String(value === category.value));
+  option.textContent = label + " ";
+  const total = document.createElement("span");
+  total.textContent = number(count);
+  option.append(total);
+  return option;
+}
+
+function renderCategories() {
+  const search = categorySearch.value.trim();
+  const { groups, emptyCount, canToggle } = categoryGroups(categoryChoices, search, includeEmpty.checked);
+  $(".category-empty").hidden = !canToggle;
+  $(".category-empty span").textContent = "(" + number(emptyCount) + ")";
+  const list = document.createDocumentFragment();
+  if (!search) {
+    const scope = report.bySport.find(item => item.name === sport.value) ?? report.overall;
+    list.append(categoryOption("All categories", "", scope[status]));
+  }
+  for (const [name, items] of groups) {
+    const group = document.createElement("div");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", name);
+    const heading = document.createElement("strong");
+    heading.textContent = name;
+    group.append(heading);
+    for (const item of items) group.append(categoryOption(item.name, item.event, item[status]));
+    list.append(group);
+  }
+  if (!list.childElementCount) {
+    const empty = document.createElement("p");
+    empty.setAttribute("role", "status");
+    empty.textContent = "No matching categories";
+    list.append(empty);
+  }
+  categoryOptions.replaceChildren(list);
+  categoryOptions.scrollTop = 0;
+}
+
+// Popovers escape the table's clipping even when there are no matching rows.
+// On phones keep the search and options above the on-screen keyboard.
+function positionCategories() {
+  const rect = category.getBoundingClientRect();
+  const view = window.visualViewport;
+  const sheet = innerWidth <= 600 || innerHeight <= 500;
+  const style = categoryMenu.style;
+  categoryMenu.classList.toggle("sheet", sheet);
+  if (sheet) {
+    style.left = "";
+    style.top = "auto";
+    style.bottom = Math.max(0, innerHeight - view.height - view.offsetTop) + "px";
+    style.maxHeight = Math.min(480, view.height - 16, innerHeight * .75) + "px";
+    return;
+  }
+  if (rect.bottom <= 0 || rect.top >= innerHeight) {
+    categoryMenu.hidePopover();
+    return;
+  }
+  // Leave a 6px gap at the trigger and 12px at the viewport edge.
+  const above = rect.top - 18;
+  const below = innerHeight - rect.bottom - 18;
+  const flip = below < 384 && above > below;
+  style.left = Math.min(rect.left, innerWidth - 340 - 12) + "px";
+  style.top = flip ? "auto" : rect.bottom + 6 + "px";
+  style.bottom = flip ? innerHeight - rect.top + 6 + "px" : "auto";
+  style.maxHeight = Math.min(384, flip ? above : below) + "px";
+}
+
+categoryMenu.onbeforetoggle = event => {
+  if (event.newState === "open") {
+    categorySearch.value = "";
+    categoryMenu.style.height = "";
+    includeEmpty.checked = categoryChoices.some(item => item.event === category.value && !item.All);
+    renderCategories();
+    positionCategories();
+  }
+};
+categoryMenu.ontoggle = event => {
+  const open = event.newState === "open";
+  category.setAttribute("aria-expanded", String(open));
+  const listen = open ? "addEventListener" : "removeEventListener";
+  window[listen]("scroll", positionCategories);
+  window.visualViewport[listen]("resize", positionCategories);
+  window.visualViewport[listen]("scroll", positionCategories);
+  if (!open) return;
+  if (matchMedia("(pointer: fine)").matches) categorySearch.focus({ preventScroll: true });
+  categoryOptions.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest" });
+};
+categorySearch.oninput = () => {
+  // Keep the search field still as results shrink in an upward-opening menu.
+  categoryMenu.style.height = categorySearch.value ? categoryMenu.offsetHeight + "px" : "";
+  renderCategories();
+};
+includeEmpty.onchange = renderCategories;
+categoryMenu.onfocusout = event => {
+  if (event.relatedTarget && !categoryMenu.contains(event.relatedTarget) && event.relatedTarget !== category) {
+    categoryMenu.hidePopover();
+  }
+};
+categoryOptions.onclick = event => {
+  const option = event.target.closest("button");
+  if (!option) return;
+  category.value = option.value;
+  categoryMenu.hidePopover();
+  category.focus({ preventScroll: true });
+  applyFilters();
+};
+categoryMenu.onkeydown = event => {
+  if (event.isComposing) return;
+  if (event.key === "Enter" && event.target === categorySearch && categorySearch.value.trim()) {
+    event.preventDefault();
+    categoryOptions.querySelector("button")?.click();
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  event.preventDefault();
+  const options = [categorySearch, ...categoryOptions.querySelectorAll("button")];
+  const index = Math.max(0, options.indexOf(event.target));
+  const step = event.key === "ArrowDown" ? 1 : -1;
+  options[(index + step + options.length) % options.length].focus();
+};
+
+function renderEntry(row) {
+  const tr = document.createElement("tr");
+  for (const key of ["name", "id", "sport", "category", "fee", "status"]) {
+    const cell = tr.insertCell();
+    cell.className = key;
+    const text = document.createElement("span");
+    text.textContent = key === "fee" ? rupees(row.fee) : row[key];
+    if (key === "status") text.dataset.filter = row.status;
+    cell.append(text);
+    if (key === "status") {
+      const details = [row.test && "Test", row.refundNeeded && "Refund needed", row.closed].filter(Boolean);
+      if (details.length) {
+        const note = document.createElement("small");
+        note.textContent = details.join(" · ");
+        cell.append(note);
+      }
+    }
+    if (key === "name" && row.team) {
+      const team = document.createElement("small");
+      team.textContent = row.team;
+      cell.append(team);
+    }
+  }
+  return tr;
+}
+
+function render() {
+  const { visible, categories, summary, mismatch } = filterRows(report, {
+    query: query.value, sport: sport.value, category: category.value, status,
+  });
+  updateFilters(categories);
+  const captions = {
+    All: number(summary.active) + " active",
+    Paid: fromPaise(summary.capturedLivePaise) + " captured",
+    Pending: fromPaise(summary.duePaise) + " due" +
+      (summary.due === summary.Pending ? "" : " on " + number(summary.due) + " entries"),
+    Free: "No fee required",
+  };
+  const notes = paymentNotes(summary);
+  $("#payment-notes").textContent = notes;
+  $("#payment-notes").hidden = !notes;
+  const warning = report.registrations === null
+    ? "Registration names are unavailable. Refresh to retry."
+    : mismatch ? "The registration list differs from the latest totals. Refresh to check again." : "";
+  $("#warning").textContent = warning;
+  $("#warning").hidden = !warning;
+  query.disabled = report.registrations === null;
+  for (const button of $$(".totals button")) {
+    const key = button.dataset.filter;
+    button.setAttribute("aria-pressed", String(status === key));
+    button.querySelector("strong").textContent = number(summary[key]);
+    button.querySelector("small").textContent = captions[key];
+  }
+  $("#reset").hidden = !query.value && !sport.value && !category.value && status === "All";
+  const selection = category.value.replace("|", " · ") || sport.value;
+  $("#selection").textContent = selection;
+  $("#selection").hidden = !selection;
+  mobileSort.value = sort + ":" + direction;
+  visible.sort((a, b) => direction * (sort === "fee" ? a.fee - b.fee : a[sort].localeCompare(b[sort])));
+  for (const button of $$("[data-sort]")) {
+    const order = button.dataset.sort !== sort ? "none" : direction === 1 ? "ascending" : "descending";
+    button.parentElement.setAttribute("aria-sort", order);
+  }
+  page = Math.min(page, Math.max(0, Math.ceil(visible.length / pageSize) - 1));
+  const start = page * pageSize;
+  const slice = visible.slice(start, start + pageSize);
+  $("tbody").replaceChildren(...slice.map(renderEntry));
+  $("#empty").hidden = visible.length !== 0 || Boolean(warning);
+  $("table").hidden = !visible.length;
+  $(".pagination").hidden = report.registrations === null;
+  const range = visible.length ? number(start + 1) + "–" + number(start + slice.length) + " of " : "";
+  $("#range").textContent = range + number(visible.length);
+  $("#previous").disabled = page === 0;
+  $("#next").disabled = start + pageSize >= visible.length;
+}
+
+function applyFilters() {
+  page = 0;
+  render();
+}
+
+for (const button of $$(".totals button")) {
+  button.onclick = () => {
+    status = status === button.dataset.filter ? "All" : button.dataset.filter;
+    applyFilters();
+  };
+}
+for (const button of $$("[data-sort]")) {
+  const key = button.dataset.sort;
+  const labels = key === "fee" || key === "id" ? ["Low to high", "High to low"] : ["A–Z", "Z–A"];
+  const title = key === "id" ? "ID" : button.textContent;
+  for (const [index, order] of [1, -1].entries()) {
+    mobileSort.add(new Option(title + " · " + labels[index], key + ":" + order));
+  }
+  button.onclick = () => {
+    direction = sort === key ? -direction : 1;
+    sort = key;
+    applyFilters();
+  };
+}
+toggleFilters.onclick = () => {
+  const expanded = toggleFilters.getAttribute("aria-expanded") === "true";
+  toggleFilters.setAttribute("aria-expanded", String(!expanded));
+};
+mobileSort.onchange = () => {
+  const [key, order] = mobileSort.value.split(":");
+  sort = key;
+  direction = Number(order);
+  applyFilters();
+};
+query.onkeydown = event => {
+  if (event.key === "Enter") query.blur();
+};
+query.oninput = applyFilters;
+sport.onchange = () => { category.value = ""; applyFilters(); };
+$("#reset").onclick = () => {
+  query.value = sport.value = category.value = "";
+  status = "All";
+  toggleFilters.setAttribute("aria-expanded", "false");
+  applyFilters();
+  window.scrollTo(0, 0);
+};
+
+function changePage(delta) {
+  page += delta;
+  render();
+  // The phone pager stays at the bottom of the screen even at the end of a list.
+  if (records.getBoundingClientRect().top < 0) records.scrollIntoView({ block: "start" });
+}
+$("#previous").onclick = () => changePage(-1);
+$("#next").onclick = () => changePage(1);
+
+async function load() {
+  const message = $("#message");
+  const refresh = $("#refresh");
+  const headers = { "X-Dashboard": "payments" };
+  // Exchange the private link once. Never put the key in a request URL or browser storage.
+  const key = new URLSearchParams(location.hash.slice(1)).get("access");
+  if (key !== null) {
+    history.replaceState(null, "", location.pathname);
+    if (/^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
+  }
+  refresh.disabled = true;
+  message.hidden = false;
+  message.textContent = report ? "Refreshing…" : "Signing in…";
+  try {
+    const response = await fetch("/api/registrations", {
+      method: "POST", headers, credentials: "same-origin", redirect: "error",
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    report = result;
+    const updated = new Date(report.asOf);
+    $("#as-of").dateTime = report.asOf;
+    $("#as-of").textContent = clock.format(updated) + " IST";
+    $("#as-of").title = "Updated " + updated.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST";
+    $("#as-of").hidden = false;
+    render();
+    $("#report").hidden = false;
+    message.hidden = true;
+  } catch (error) {
+    $("#as-of").hidden = true;
+    $("#report").hidden = true;
+    $("tbody").replaceChildren();
+    report = undefined;
+    message.textContent = error.message;
+  } finally {
+    refresh.disabled = false;
+  }
+}
+
+$("#refresh").onclick = load;
+window.addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#access=")) load();
+});
+load();
