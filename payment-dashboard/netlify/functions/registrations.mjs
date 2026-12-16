@@ -4,8 +4,8 @@ import { createReportReader, DashboardError } from "../../carnival.mjs";
 export const config = { path: "/api/registrations" };
 
 const cookieName = "__Host-payments";
-const lifetime = 12 * 60 * 60;
-const privateLink = "Open your private dashboard link to view registrations.";
+const lifetime = 30 * 24 * 60 * 60;
+const privateLink = "Use the staff link or QR code once to enable automatic sign-in on this browser.";
 
 function equal(a, b) {
   const left = Buffer.from(a);
@@ -25,7 +25,7 @@ function hasSession(request, hash, now) {
   return Boolean(mac && Number(expires) > now && equal(signature(hash, expires), mac));
 }
 
-export function createHandler({ origin, hash, readReport }) {
+export function createHandler({ origin, hash, readReport, clock = Date.now }) {
   return async request => {
     const headers = new Headers({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
     const reply = (status, data) => Response.json(data, { status, headers });
@@ -35,19 +35,20 @@ export function createHandler({ origin, hash, readReport }) {
       return reply(403, { error: privateLink });
     }
 
-    const now = Math.floor(Date.now() / 1000);
+    const now = Math.floor(clock() / 1000);
     const authorization = request.headers.get("authorization");
     if (authorization) {
       const key = /^Bearer ([\w-]{43})$/.exec(authorization)?.[1];
       if (!key || !equal(createHash("sha256").update(key).digest("hex"), hash)) {
         return reply(401, { error: privateLink });
       }
-      const expires = now + lifetime;
-      headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
-        "; Max-Age=" + lifetime + "; Path=/; Secure; HttpOnly; SameSite=Strict");
     } else if (!hasSession(request, hash, now)) {
       return reply(401, { error: privateLink });
     }
+    // Renew on each authorized visit, including browsers with a valid older cookie.
+    const expires = now + lifetime;
+    headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
+      "; Max-Age=" + lifetime + "; Path=/; Secure; HttpOnly; SameSite=Strict");
     try {
       return reply(200, await readReport());
     } catch (error) {

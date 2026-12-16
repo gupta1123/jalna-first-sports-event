@@ -27,6 +27,6 @@ For the name list, the server also calls the existing read-only `adminData` acti
 
 Use a separate site with `payment-dashboard` as its base directory. The local `netlify.toml` runs the tests and publishes only `public`. The registration endpoint runs as a Netlify Function. Keep `DASHBOARD_LOGIN_EMAIL`, `DASHBOARD_LOGIN_PASSWORD` and `DASHBOARD_ACCESS_HASH` in production-only, Functions-scoped secrets. Do not add them to the repository.
 
-Open the private link on each device. Its key is exchanged for a secure, HTTP-only cookie valid for 12 hours. The address bar then shows the plain site URL. Reopen the original private link when the session expires. Anyone with the original link can use it, so share it only with authorized staff.
+Open the private link or scan the staff QR code once per browser. Bookmark the plain address that appears after sign-in. Each visit renews the browser's secure, HTTP-only cookie for 30 days. Use the private link again if you clear cookies, switch browsers or leave the dashboard unused for 30 days. Anyone with the original link can use it, so share it only with authorized staff.
 
 To revoke access, generate a new 32-byte random key encoded as base64url without padding. Set `DASHBOARD_ACCESS_HASH` to the lowercase SHA-256 hex digest of that encoded string, redeploy, and distribute the new link privately. Append `#access=` and the encoded key to the production URL ending in `/`. The new hash invalidates the previous link and sessions on the production site.

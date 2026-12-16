@@ -294,6 +294,7 @@ function changePage(delta) {
 $("#previous").onclick = () => changePage(-1);
 $("#next").onclick = () => changePage(1);
 
+let waitingForAccess = false;
 async function load() {
   const message = $("#message");
   const refresh = $("#refresh");
@@ -305,6 +306,7 @@ async function load() {
     if (/^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
   }
   refresh.disabled = true;
+  waitingForAccess = false;
   message.hidden = false;
   message.textContent = report ? "Refreshing…" : "Signing in…";
   try {
@@ -312,6 +314,7 @@ async function load() {
       method: "POST", headers, credentials: "same-origin", redirect: "error",
     });
     const result = await response.json();
+    waitingForAccess = response.status === 401;
     if (!response.ok) throw new Error(result.error);
     report = result;
     const updated = new Date(report.asOf);
@@ -336,5 +339,9 @@ async function load() {
 $("#refresh").onclick = load;
 window.addEventListener("hashchange", () => {
   if (location.hash.startsWith("#access=")) load();
+});
+// A staff link opened in another tab can authorize this one too.
+document.addEventListener("visibilitychange", () => {
+  if (waitingForAccess && !document.hidden && !$("#refresh").disabled) load();
 });
 load();

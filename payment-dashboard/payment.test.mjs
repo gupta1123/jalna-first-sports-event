@@ -240,7 +240,8 @@ test("hosted reports require a private link or a valid session on the production
   });
   let reads = 0;
   const readReport = async () => { reads++; return { ok: true }; };
-  const handle = createHandler({ origin, hash, readReport });
+  let now = Date.now();
+  const handle = createHandler({ origin, hash, readReport, clock: () => now });
   assert.equal((await handle(makeRequest())).status, 401);
   assert.equal((await handle(makeRequest({ authorization: "Bearer " + "a".repeat(43) }))).status, 401);
   assert.equal((await handle(makeRequest({ origin: "https://other.example.test", authorization }))).status, 403);
@@ -253,14 +254,24 @@ test("hosted reports require a private link or a valid session on the production
   assert.deepEqual(await result.json(), { ok: true });
   assert.match(result.headers.get("cache-control"), /no-store/);
   const setCookie = result.headers.get("set-cookie");
-  assert.match(setCookie, /^__Host-payments=.*Max-Age=43200; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+  assert.match(setCookie, /^__Host-payments=.*Max-Age=2592000; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
   assert.ok(!setCookie.includes(key) && !setCookie.includes(hash));
   const cookie = setCookie.split(";")[0];
-  assert.equal((await handle(makeRequest({ cookie }))).status, 200);
+  const day = 24 * 60 * 60 * 1000;
+  now += 29 * day;
+  const returning = await handle(makeRequest({ cookie }));
+  assert.equal(returning.status, 200);
+  const renewed = returning.headers.get("set-cookie").split(";")[0];
+  assert.notEqual(renewed, cookie);
   assert.equal((await handle(makeRequest({ cookie: cookie + "x" }))).status, 401);
   const rotated = createHandler({ origin, hash: randomBytes(32).toString("hex"), readReport });
   assert.equal((await rotated(makeRequest({ cookie }))).status, 401);
-  assert.equal(reads, 2);
+  now += 2 * day;
+  const expired = await handle(makeRequest({ cookie }));
+  assert.equal(expired.status, 401);
+  assert.equal(expired.headers.get("set-cookie"), null);
+  assert.equal((await handle(makeRequest({ cookie: renewed }))).status, 200);
+  assert.equal(reads, 3);
 });
 
 test("an unavailable names list still allows verified KPI totals", async t => {
