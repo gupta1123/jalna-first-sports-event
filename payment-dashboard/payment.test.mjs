@@ -47,7 +47,7 @@ const workspace = {
     players: [{ clubTeam: "Team " + i, photo: "private-file", dob: "private-dob" }],
     designatedContact: { mobile: "private-mobile" },
     contact: { mobile: "private-contact" },
-    lastAttempt: { errorDescription: "UPI attempt timed out.", errorReason: "request_timed_out", paymentId: "private-id" },
+    lastAttempt: { errorDescription: "Your UPI app took too long to respond. Please try again.", errorReason: "request_timed_out", paymentId: "private-id" },
     paymentInfo: { reference: "private-payment", refundNeeded: i === 0 },
   })),
   settings: { internal: "private-setting" },
@@ -252,7 +252,7 @@ test("server forwards status and sport and exposes only the failure explanation"
   assert.equal(report.summary.Total, 0);
   assert.equal(report.summary.Failed, 1);
   assert.equal(report.registrations.length, 1);
-  assert.equal(report.registrations[0].failureReason, "UPI attempt timed out.");
+  assert.equal(report.registrations[0].failureReason, "The UPI app did not respond in time.");
   assert.doesNotMatch(JSON.stringify(report), /private-|paymentId|contact|lastAttempt/);
   assert.ok(calls.some(c => c.path.endsWith("/payments?paymentStatus=failed&sport=Table+Tennis")));
   assert.ok(calls.some(c => c.path.endsWith("/entries?paymentStatus=failed&sport=Table+Tennis&page=1&limit=50")));
@@ -264,11 +264,25 @@ test("server forwards status and sport and exposes only the failure explanation"
   assert.ok(calls.some(c => c.path.endsWith("/entries?page=1&limit=50")));
 });
 
-test("failed entries with no description use the reason code or an explicit fallback", () => {
-  const rows = registrationRows({ registrations: [{errorReason:"bank_unavailable"}, null].map(lastAttempt =>
-    ({...workspace.registrations[3],lastAttempt})) });
-  assert.equal(rows[0].failureReason,"bank unavailable");
-  assert.match(rows[1].failureReason,/No reason/);
+test("failure dropdown gives staff a short explanation without customer instructions", () => {
+  const attempts = [
+    { errorReason: "bank_unavailable" },
+    { errorDescription: "Your bank declined the payment. Please try again." },
+    { errorReason: "request_timed_out", method: "upi" },
+    { errorReason: "insufficient_funds" },
+    { errorDescription: "Please contact support with your payment ID." },
+    null,
+  ];
+  const rows = registrationRows({ registrations: attempts.map(lastAttempt =>
+    ({ ...workspace.registrations[3], lastAttempt })) });
+  assert.deepEqual(rows.map(row => row.failureReason), [
+    "The bank was unavailable.",
+    "The bank declined the payment.",
+    "The UPI payment timed out.",
+    "The account had insufficient funds.",
+    "No specific reason was provided.",
+    "No specific reason was provided.",
+  ]);
 });
 
 test("expired sign-in is renewed once for parallel reads", async t => {

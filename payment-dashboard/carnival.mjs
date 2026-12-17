@@ -65,6 +65,30 @@ export function paymentReport(registrationKpi, paymentKpi) {
 
 const text = (...values) => values.find(v => typeof v === "string" && v.trim())?.trim() || "";
 
+// Staff need the cause, without customer instructions or raw gateway messages.
+function failureReason(attempt) {
+  const code = text(attempt?.errorReason).toLowerCase().replace(/[_-]+/g, " ");
+  const description = text(attempt?.errorDescription).toLowerCase();
+  for (const reason of [code, description]) {
+    if (/timed? out|timeout|took too long/.test(reason)) {
+      if (/upi app (?:took too long|timed out|did not respond)/.test(description)) {
+        return "The UPI app did not respond in time.";
+      }
+      return text(attempt?.method).toLowerCase() === "upi" ? "The UPI payment timed out." : "The payment timed out.";
+    }
+    if (/insufficient (?:funds|balance)|not enough (?:funds|balance)/.test(reason)) return "The account had insufficient funds.";
+    if (/incorrect upi pin|invalid upi pin|wrong upi pin/.test(reason)) return "The UPI PIN was incorrect.";
+    if (/invalid (?:upi id|vpa)/.test(reason)) return "The UPI ID was invalid.";
+    if (/bank (?:was |is |server )?(?:unavailable|down|offline)/.test(reason)) return "The bank was unavailable.";
+    if (/declined by (?:the |your |issuing )?bank|bank (?:declined|rejected)/.test(reason)) return "The bank declined the payment.";
+    if (/cancelled|canceled/.test(reason)) return "The payment was cancelled.";
+    if (/limit (?:was )?exceeded|exceeded (?:the )?(?:payment|transaction) limit/.test(reason)) return "The payment exceeded the allowed limit.";
+    if (/card expired|expired card|card has expired/.test(reason)) return "The card had expired.";
+    if (/network error|network failure/.test(reason)) return "A network error interrupted the payment.";
+  }
+  return "No specific reason was provided.";
+}
+
 // Only project display fields. Never forward contact data, payment IDs or raw attempts.
 export function registrationRows(workspace) {
   return workspace.registrations.map(entry => {
@@ -81,10 +105,7 @@ export function registrationRows(workspace) {
       ["withdrawn", "cancelled", "rejected", "expired"].includes(state) ? state : "";
     const status = Object.hasOwn(statuses, entry.paymentStatus) ? statuses[entry.paymentStatus] : "Unknown";
     return {
-      ...(status === "Failed" ? {
-        failureReason: text(entry.lastAttempt?.errorDescription,
-          text(entry.lastAttempt?.errorReason).replaceAll("_", " ")) || "No reason provided by the payment provider.",
-      } : {}),
+      ...(status === "Failed" ? { failureReason: failureReason(entry.lastAttempt) } : {}),
       id, name, team: team === name ? "" : team, sport, category, status,
       // Entry fees are in rupees. Only KPI amount fields are in paise.
       fee: Number.isFinite(entry.fee) && entry.fee >= 0 ? entry.fee : null,
