@@ -31,7 +31,7 @@ h1 { font-size: 30px; font-weight: 680; letter-spacing: -.04em; }
 .control { gap: 7px; justify-content: center; font-weight: 550; }
 .control:not(:disabled):hover, select:hover, input:hover { border-color: #a7b8d1; background: #fcfdff; }
 #message, #empty { padding: 24px; text-align: center; color: var(--muted); }
-[data-filter=All] { --tone: #285edc; --tint: #f0f5ff; }
+[data-filter=Total], [data-filter=All] { --tone: #285edc; --tint: #f0f5ff; }
 [data-filter=Paid] { --tone: #07835f; --tint: #e4f8f0; }
 [data-filter=Pending] { --tone: #a55d07; --tint: #fff2d8; }
 [data-filter=Free] { --tone: #7851ce; --tint: #f1ecff; }
@@ -274,4 +274,24 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
     gap: 3px;
   }
   header:has(#share:not([hidden])) .event { font-size: clamp(11px, 3.4vw, 13px); line-height: 1.2; }
+}
+
+[data-filter=Failed] { --tone: #b33737; --tint: #fff1f1; }
+[data-filter=Processing] { --tone: #166b80; --tint: #e8f7fa; }
+[data-filter=Refunded] { --tone: #48546c; --tint: #edf0f5; }
+.totals .compact { display: flex; align-items: center; justify-content: space-between; gap: 5px; padding-block: 12px; }
+.compact strong { font-size: 20px; margin: 0; }
+.status summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; min-height: 40px; }
+.status summary::-webkit-details-marker { display: none; }
+.status summary span::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+.status details[open] span::after { transform: translateY(2px) rotate(225deg); }
+.status details p { margin: 2px 0 5px; color: #923332; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; text-align: left; }
+.records[aria-busy] :is(table, #empty, #warning, .pagination) { display: none; }
+.records[aria-busy]::after { content: "Loading registrations…"; display: block; padding: 24px; text-align: center; color: var(--muted); }
+@media (max-width: 800px), (max-width: 960px) and (pointer: coarse) {
+  .compact strong { font-size: 17px; }
+  .totals .compact { padding: 9px 10px; min-height: 44px; flex-wrap: wrap; }
+  .status summary { min-height: 44px; }
+  tr:has(details[open]) { grid-template-areas: "name name fee" "sport category category" "id id id" "status status status"; }
+  tr:has(details[open]) .status { justify-self: stretch; max-width: none; margin-left: 0; text-align: left; }
 }

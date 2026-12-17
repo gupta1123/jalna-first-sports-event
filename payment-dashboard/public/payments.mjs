@@ -24,27 +24,6 @@ export function categoryGroups(categories, search, includeEmpty) {
   return { groups, emptyCount, canToggle };
 }
 
-// KPI totals belong to the chosen sport or event. A name search or a status
-// button filters only the list. Fees on individual entries are not receipts.
-export function filterRows(report, { query = "", sport = "", category = "", status = "All" }) {
-  const selected = report.bySport.find(item => item.name === sport);
-  const categories = (selected ? [selected] : report.bySport).flatMap(s => s.byCategory);
-  const event = categories.find(item => item.event === category);
-  const summary = event ?? selected ?? report.overall;
-  const term = query.trim().toLowerCase();
-  const scope = (report.registrations ?? []).filter(row =>
-    (!selected || selected.name === row.sport) &&
-    (!event || event.event === row.sport + "|" + row.category)
-  );
-  const matching = scope.filter(row => status === "All" || row.status === status);
-  const visible = matching.filter(row => !term ||
-    [row.id, row.name, row.team].some(value => value.toLowerCase().includes(term)));
-  return {
-    visible, summary, categories,
-    mismatch: scope.length !== summary.All || matching.length !== summary[status],
-  };
-}
-
 export function paymentNotes(summary) {
   const notes = [];
   if (summary.capturedTestPaise) notes.push(fromPaise(summary.capturedTestPaise) + " captured in test mode");

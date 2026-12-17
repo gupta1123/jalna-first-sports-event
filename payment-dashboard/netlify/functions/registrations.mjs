@@ -50,7 +50,9 @@ export function createHandler({ origin, hash, readReport, clock = Date.now }) {
     headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
       "; Max-Age=" + lifetime + "; Path=/; Secure; HttpOnly; SameSite=Strict");
     try {
-      return reply(200, await readReport());
+      const body = await request.text();
+      if (body.length > 10000) return reply(413, { error: "Filters too long." });
+      return reply(200, await readReport(body));
     } catch (error) {
       if (error instanceof DashboardError) return reply(error.status, { error: error.message });
       return reply(502, { error: "Couldn’t load the Sports Fest payment report." });

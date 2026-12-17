@@ -6,14 +6,14 @@ On a new machine, copy `env.example` to `.env.local` and set the two server-only
 
 ## Using the dashboard
 
-Choose a sport or category to update the totals. On a phone, tap **Filters**. Select **Paid**, **Pending** or **Free** to see the corresponding registrations. Searching by name, team or registration ID narrows the list. Select **Refresh** to reload the report. The time shown is the earlier KPI timestamp in IST.
+Choose a sport or category to update the totals. On a phone, tap **Filters**. Select a payment card to see the corresponding registrations. Expand a **Failed** badge to see the reason from the last payment attempt. Searching by name, team or registration ID narrows the list. Select **Refresh** to reload the report. The time shown is the earlier KPI timestamp in IST.
 
 Open **All categories** to browse by sport. The counts follow the selected payment status. Use **Show empty categories** to include events with no registrations, or search by sport or category to find them directly. Archived categories stay hidden in the picker. Existing registrations still count toward sport and event totals.
 
-- The total includes withdrawn and rejected entries. A team or pair counts once.
+- **Total registrations** includes only paid and free entries. **All statuses** includes every payment state. A team or pair counts once.
 - Paid counts registrations marked paid. The amount is live money captured, before recorded refunds. Test captures and refunds appear separately when present.
-- Pending counts registrations with the pending payment status. The amount due comes from the backend and may cover a different set of registrations.
-- Free shows the backend's free count. Other states, including failed or processing payments, remain visible under total registrations.
+- Pending excludes failed attempts. Both pending and failed payments contribute to the amount due.
+- Free shows the backend's free count. Processing and refunded payments have separate filters.
 
 ## Data and access
 
@@ -21,7 +21,7 @@ The server signs in via `POST /api/auth/login` and keeps the bearer token in mem
 
 The server reads `GET /api/carnival/v1/kpi/registrations?days=1` and `GET /api/carnival/v1/kpi/payments`. The days parameter shortens the unused daily series. Counts cover the whole event. The dashboard matches sports by name and categories by their full event key. It converts KPI paise amounts to rupees for display.
 
-For the name list, the server also calls the existing read-only `adminData` action at `POST /api/carnival/v1`. It returns only the fields needed for the list. Registration fees already use rupees. When that read fails, the dashboard can still show verified KPI totals. Mock data is never substituted for a failed live request.
+For the name list, the server reads `GET /api/carnival/v1/kpi/payments/entries` in pages of 50. Payment queries use `paymentStatus` and optional `sport`. All statuses omits the status parameter. The server uses the entries total for the selected total view and combines the paid and free KPI counts for categories where the API supplies no combined count. Category and text matching run on the server before the browser receives the filtered rows. Contact details and payment IDs stay out of the response.
 
 ## Netlify
 

@@ -32,7 +32,7 @@
     <p id="message" role="status">Loading registrations…</p>
     <div id="report" hidden>
       <section class="totals" aria-label="Filter by payment status">
-        <button data-filter="All" aria-pressed="true">
+        <button data-filter="Total" aria-pressed="true">
           <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2v4m8-4v4M8 11h8m-8 5h6"/></svg>Total registrations</span>
           <strong></strong><small></small>
         </button>
@@ -48,13 +48,29 @@
           <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v5a2 2 0 0 0 0 4v5H3v-5a2 2 0 0 0 0-4ZM15 5v3m0 3v2m0 3v3"/></svg>Free</span>
           <strong></strong><small></small>
         </button>
+        <button class="compact" data-filter="Failed" aria-pressed="false">
+          <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6m0-6-6 6"/></svg>Failed</span>
+          <strong></strong>
+        </button>
+        <button class="compact" data-filter="Processing" aria-pressed="false">
+          <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9m4 1 1 .5m2.5 2 .5 1"/></svg>Processing</span>
+          <strong></strong>
+        </button>
+        <button class="compact" data-filter="Refunded" aria-pressed="false">
+          <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h11a6 6 0 0 1 0 12h-4M9 4 4 9l5 5"/></svg>Refunded</span>
+          <strong></strong>
+        </button>
+        <button class="compact" data-filter="All" aria-pressed="false">
+          <span class="label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>All statuses</span>
+          <strong></strong>
+        </button>
       </section>
       <p id="payment-notes" hidden></p>
       <section class="records" aria-label="Registrations">
         <div class="toolbar">
           <label class="search">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-            <input id="query" type="search" placeholder="Name, team or ID" aria-label="Search name, team or ID" enterkeyhint="search" autocorrect="off" spellcheck="false">
+            <input id="query" maxlength="300" type="search" placeholder="Name, team or ID" aria-label="Search name, team or ID" enterkeyhint="search" autocorrect="off" spellcheck="false">
           </label>
           <button class="control mobile" id="toggle-filters" aria-label="Filters" aria-expanded="false" aria-controls="filters">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>

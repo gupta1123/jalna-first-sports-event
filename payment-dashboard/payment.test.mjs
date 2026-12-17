@@ -6,13 +6,13 @@ import { once } from "node:events";
 import { createDashboard } from "./server.mjs";
 import { createHandler } from "./netlify/functions/registrations.mjs";
 import { mockRegistrations } from "./fixtures/registrations.mjs";
-import { paymentReport, registrationRows } from "./carnival.mjs";
-import { categoryGroups, filterRows, fromPaise, paymentNotes, rupees } from "./public/payments.mjs";
+import { paymentReport, registrationRows, filterRows } from "./carnival.mjs";
+import { categoryGroups, fromPaise, paymentNotes, rupees } from "./public/payments.mjs";
 
 const timestamp = "2026-12-16T11:20:00Z";
 const games = ["Chess", "Table Tennis"];
 const payment = {
-  byStatus: { paid: 1, pending: 1, failed: 1, not_required: 1 },
+  byStatus: { paid: 1, pending: 1, failed: 1, processing: 0, refunded: 0, not_required: 1 },
   free: 1, due: 2, duePaise: 100000, capturedLivePaise: 49950, capturedTestPaise: 1000,
   refundNeeded: 1, refundRecordedPaise: 500,
 };
@@ -29,7 +29,7 @@ function kpis() {
     asOf: timestamp, overall: { payment },
     bySport: games.map((name, i) => {
       const p = {
-        byStatus: { paid: 1 - i, pending: i, failed: i, not_required: 1 - i },
+        byStatus: { paid: 1 - i, pending: i, failed: i, processing: 0, refunded: 0, not_required: 1 - i },
         free: 1 - i, due: 2 * i, duePaise: i * 100000,
         capturedLivePaise: (1 - i) * 49950, capturedTestPaise: (1 - i) * 1000,
         refundNeeded: 1 - i, refundRecordedPaise: (1 - i) * 500,
@@ -46,6 +46,8 @@ const workspace = {
     name: "Test " + i, id: "JSF-" + i, status: i === 2 ? "withdrawn" : "submitted",
     players: [{ clubTeam: "Team " + i, photo: "private-file", dob: "private-dob" }],
     designatedContact: { mobile: "private-mobile" },
+    contact: { mobile: "private-contact" },
+    lastAttempt: { errorDescription: "UPI attempt timed out.", errorReason: "request_timed_out", paymentId: "private-id" },
     paymentInfo: { reference: "private-payment", refundNeeded: i === 0 },
   })),
   settings: { internal: "private-setting" },
@@ -190,15 +192,30 @@ async function fixture(t, overrides = {}, config = credentials) {
       "/api/auth/login": { token: "private-token-" + signIns, user: { role: "admin" } },
       [root + "/kpi/registrations?days=1"]: registrations,
       [root + "/kpi/payments"]: payments,
-      [root]: workspace,
+
     };
+    const { pathname, searchParams } = new URL(req.url, "http://localhost");
+    if (pathname === root + "/kpi/payments/entries") {
+      const filter = searchParams.get("paymentStatus");
+      const sport = searchParams.get("sport");
+      const items = workspace.registrations.filter(r => (!sport || r.event.startsWith(sport + "|")) &&
+        (!filter || (filter === "total" ? ["paid", "not_required"].includes(r.paymentStatus)
+          : r.paymentStatus === (filter === "free" ? "not_required" : filter))));
+      const page = Number(searchParams.get("page"));
+      // Deliberately cap each page at one record to exercise continuation.
+      result[req.url] = { page, pages: items.length, total: items.length, entries: items.slice(page-1, page) };
+    }
+    if (pathname === root + "/kpi/payments") {
+      const selected = payments.bySport.find(s => s.name === searchParams.get("sport"));
+      result[req.url] = selected ? { ...payments, overall: selected, bySport: [selected] } : payments;
+    }
     res.end(JSON.stringify(status === 200 ? result[req.url] : { error: "private-service-message" }));
   }));
   const base = await start(t, createDashboard({ ...config, NEXT_PUBLIC_API_BASE_URL: origin }));
   return { calls, base, load: (options = {}) => fetch(base + "/api/registrations", { ...request, ...options }) };
 }
 
-test("automatic login uses authenticated GETs and one read-only organizer action", async t => {
+test("automatic login uses only KPI GETs and reads all paid and free pages", async t => {
   const { base, calls, load } = await fixture(t);
   assert.equal((await fetch(base + "/.env.local")).status, 404);
   assert.equal((await load({ headers: {} })).status, 403);
@@ -210,18 +227,48 @@ test("automatic login uses authenticated GETs and one read-only organizer action
     assert.equal(response.headers.get("set-cookie"), null);
     assert.match(response.headers.get("cache-control"), /no-store/);
     const report = await response.json();
-    assert.deepEqual(report, sample());
+    assert.equal(report.summary.Total, 2);
+    assert.equal(report.summary.Failed, 1);
+    assert.equal(report.summary.Pending, 1);
+    assert.deepEqual(report.registrations.map(row => row.status), ["Paid", "Free"]);
+    assert.equal(report.mismatch, false);
     assert.doesNotMatch(JSON.stringify(report), /private-|fixture-only|@example/);
   }
   assert.deepEqual(calls[0].body, { email: credentials.DASHBOARD_LOGIN_EMAIL, password: credentials.DASHBOARD_LOGIN_PASSWORD });
   assert.equal(calls[0].method, "POST");
   assert.equal(calls[0].path, "/api/auth/login");
-  assert.equal(calls.length, 4);
-  for (const call of calls.slice(1)) assert.equal(call.auth, "Bearer private-token-1");
-  assert.ok(calls.slice(1, 3).every(c => c.method === "GET" && !c.body));
-  assert.deepEqual(calls[3].body, { action: "adminData" });
-  await load();
-  assert.equal(calls.length, 7);
+  for (const call of calls.slice(1)) {
+    assert.equal(call.auth, "Bearer private-token-1");
+    assert.equal(call.method, "GET");
+    assert.equal(call.body, null);
+  }
+  assert.ok(calls.some(c => c.path.endsWith("/payments?paymentStatus=total")));
+  assert.ok(calls.some(c => c.path.endsWith("/entries?paymentStatus=total&page=2&limit=50")));
+});
+
+test("server forwards status and sport and exposes only the failure explanation", async t => {
+  const { calls, load } = await fixture(t);
+  const report = await (await load({ body: "paymentStatus=failed&sport=Table+Tennis&category=Table+Tennis%7COpen" })).json();
+  assert.equal(report.summary.Total, 0);
+  assert.equal(report.summary.Failed, 1);
+  assert.equal(report.registrations.length, 1);
+  assert.equal(report.registrations[0].failureReason, "UPI attempt timed out.");
+  assert.doesNotMatch(JSON.stringify(report), /private-|paymentId|contact|lastAttempt/);
+  assert.ok(calls.some(c => c.path.endsWith("/payments?paymentStatus=failed&sport=Table+Tennis")));
+  assert.ok(calls.some(c => c.path.endsWith("/entries?paymentStatus=failed&sport=Table+Tennis&page=1&limit=50")));
+  assert.equal((await load({ body: "paymentStatus=invalid" })).status, 400);
+  for (const filter of ["pending","free","paid","processing","refunded","all"]) {
+    const result = await (await load({ body: "paymentStatus=" + filter })).json();
+    assert.equal(result.registrations.length, { pending:1, free:1, paid:1, processing:0, refunded:0, all:4 }[filter]);
+  }
+  assert.ok(calls.some(c => c.path.endsWith("/entries?page=1&limit=50")));
+});
+
+test("failed entries with no description use the reason code or an explicit fallback", () => {
+  const rows = registrationRows({ registrations: [{errorReason:"bank_unavailable"}, null].map(lastAttempt =>
+    ({...workspace.registrations[3],lastAttempt})) });
+  assert.equal(rows[0].failureReason,"bank unavailable");
+  assert.match(rows[1].failureReason,/No reason/);
 });
 
 test("expired sign-in is renewed once for parallel reads", async t => {
@@ -275,7 +322,7 @@ test("hosted reports require a private link or a valid session on the production
 });
 
 test("an unavailable names list still allows verified KPI totals", async t => {
-  const { load } = await fixture(t, { status: c => c.path === root ? 503 : 200 });
+  const { load } = await fixture(t, { status: c => c.path.includes("/payments/entries") ? 503 : 200 });
   const report = await (await load()).json();
   assert.equal(report.overall.Paid, 1);
   assert.equal(report.registrations, null);

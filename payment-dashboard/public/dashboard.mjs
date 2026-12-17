@@ -1,4 +1,4 @@
-import { categoryGroups, filterRows, fromPaise, number, paymentNotes, rupees } from "./payments.mjs";
+import { categoryGroups, fromPaise, number, paymentNotes, rupees } from "./payments.mjs";
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => document.querySelectorAll(selector);
@@ -18,7 +18,7 @@ const clock = new Intl.DateTimeFormat("en-IN", {
 });
 let report;
 let categoryChoices = [];
-let status = "All";
+let status = "Total";
 let page = 0;
 let sort = "id";
 let direction = -1;
@@ -170,7 +170,18 @@ function renderEntry(row) {
     const text = document.createElement("span");
     text.textContent = key === "fee" ? rupees(row.fee) : row[key];
     if (key === "status") text.dataset.filter = row.status;
-    cell.append(text);
+    if (key === "status" && row.status === "Failed") {
+      const dropdown = document.createElement("details");
+      const label = document.createElement("summary");
+      label.setAttribute("aria-label", "Failed — show failure reason");
+      label.append(text);
+      const reason = document.createElement("p");
+      reason.textContent = row.failureReason;
+      dropdown.append(label, reason);
+      cell.append(dropdown);
+    } else {
+      cell.append(text);
+    }
     if (key === "status") {
       const details = [row.test && "Test", row.refundNeeded && "Refund needed", row.closed].filter(Boolean);
       if (details.length) {
@@ -189,18 +200,19 @@ function renderEntry(row) {
 }
 
 function render() {
-  const { visible, categories, summary, mismatch } = filterRows(report, {
-    query: query.value, sport: sport.value, category: category.value, status,
-  });
+  const { registrations, categories, summary, mismatch } = report;
+  const visible = registrations ?? [];
   updateFilters(categories);
   const captions = {
-    All: number(summary.active) + " active",
+    Total: "Paid + free",
     Paid: fromPaise(summary.capturedLivePaise) + " captured",
-    Pending: fromPaise(summary.duePaise) + " due" +
-      (summary.due === summary.Pending ? "" : " on " + number(summary.due) + " entries"),
+    Pending: "No failed attempt",
     Free: "No fee required",
   };
-  const notes = paymentNotes(summary);
+  const notes = [
+    summary.due && fromPaise(summary.duePaise) + " due across pending and failed payments",
+    paymentNotes(summary),
+  ].filter(Boolean).join(" · ");
   $("#payment-notes").textContent = notes;
   $("#payment-notes").hidden = !notes;
   const warning = report.registrations === null
@@ -213,9 +225,9 @@ function render() {
     const key = button.dataset.filter;
     button.setAttribute("aria-pressed", String(status === key));
     button.querySelector("strong").textContent = number(summary[key]);
-    button.querySelector("small").textContent = captions[key];
+    if (captions[key]) button.querySelector("small").textContent = captions[key];
   }
-  $("#reset").hidden = !query.value && !sport.value && !category.value && status === "All";
+  $("#reset").hidden = !query.value && !sport.value && !category.value && status === "Total";
   const selection = category.value.replace("|", " · ") || sport.value;
   $("#selection").textContent = selection;
   $("#selection").hidden = !selection;
@@ -240,12 +252,13 @@ function render() {
 
 function applyFilters() {
   page = 0;
-  render();
+  load();
 }
 
 for (const button of $$(".totals button")) {
   button.onclick = () => {
-    status = status === button.dataset.filter ? "All" : button.dataset.filter;
+    if (status === button.dataset.filter) return;
+    status = button.dataset.filter;
     applyFilters();
   };
 }
@@ -259,7 +272,8 @@ for (const button of $$("[data-sort]")) {
   button.onclick = () => {
     direction = sort === key ? -direction : 1;
     sort = key;
-    applyFilters();
+    page = 0;
+    render();
   };
 }
 toggleFilters.onclick = () => {
@@ -270,16 +284,21 @@ mobileSort.onchange = () => {
   const [key, order] = mobileSort.value.split(":");
   sort = key;
   direction = Number(order);
-  applyFilters();
+  page = 0;
+  render();
 };
 query.onkeydown = event => {
   if (event.key === "Enter") query.blur();
 };
-query.oninput = applyFilters;
+let searchTimer;
+query.oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applyFilters, 350);
+};
 sport.onchange = () => { category.value = ""; applyFilters(); };
 $("#reset").onclick = () => {
   query.value = sport.value = category.value = "";
-  status = "All";
+  status = "Total";
   toggleFilters.setAttribute("aria-expanded", "false");
   applyFilters();
   window.scrollTo(0, 0);
@@ -295,23 +314,36 @@ $("#previous").onclick = () => changePage(-1);
 $("#next").onclick = () => changePage(1);
 
 let waitingForAccess = false;
+let currentRequest;
 async function load() {
+  clearTimeout(searchTimer);
+  currentRequest?.abort();
+  const controller = new AbortController();
+  currentRequest = controller;
+  const body = new URLSearchParams({
+    paymentStatus: status.toLowerCase(), sport: sport.value, category: category.value, query: query.value,
+  });
+  for (const button of $$(".totals button")) {
+    button.setAttribute("aria-pressed", String(button.dataset.filter === status));
+  }
+  records.setAttribute("aria-busy", "true");
   const message = $("#message");
   const refresh = $("#refresh");
   const headers = { "X-Dashboard": "payments" };
   // Keep the fragment when copying or forwarding. It stays out of HTTP request URLs.
   const key = new URLSearchParams(location.hash.slice(1)).get("access");
   if (key && /^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
-  $("#share").hidden = true;
+
   refresh.disabled = true;
   waitingForAccess = false;
-  message.hidden = false;
-  message.textContent = report ? "Refreshing…" : "Loading registrations…";
+  message.hidden = Boolean(report);
+  message.textContent = "Loading registrations…";
   try {
     const response = await fetch("/api/registrations", {
-      method: "POST", headers, credentials: "same-origin", redirect: "error",
+      method: "POST", headers, body, signal: controller.signal, credentials: "same-origin", redirect: "error",
     });
     const result = await response.json();
+    if (controller.signal.aborted) return;
     waitingForAccess = response.status === 401;
     if (!response.ok) throw new Error(result.error);
     report = result;
@@ -325,13 +357,19 @@ async function load() {
     $("#report").hidden = false;
     message.hidden = true;
   } catch (error) {
+    if (controller.signal.aborted) return;
+    $("#share").hidden = true;
+    message.hidden = false;
     $("#as-of").hidden = true;
     $("#report").hidden = true;
     $("tbody").replaceChildren();
     report = undefined;
     message.textContent = error.message;
   } finally {
-    refresh.disabled = false;
+    if (controller === currentRequest) {
+      records.removeAttribute("aria-busy");
+      refresh.disabled = false;
+    }
   }
 }
 

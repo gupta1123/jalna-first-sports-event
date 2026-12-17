@@ -49,7 +49,12 @@ export function createDashboard({
       return reply(403, { error: "Open the local payment dashboard to continue." });
     }
     try {
-      return reply(200, await readReport());
+      let body = "";
+      for await (const chunk of req) {
+        body += chunk;
+        if (body.length > 10000) return reply(413, { error: "Filters too long." });
+      }
+      return reply(200, await readReport(body));
     } catch (error) {
       if (error instanceof DashboardError) return reply(error.status, { error: error.message });
       return reply(502, { error: "Couldn’t load the Sports Fest payment report." });

@@ -1,6 +1,6 @@
 const ROOT = "/api/carnival/v1";
 const statuses = {
-  not_required: "Free", paid: "Paid", pending: "Pending", processing: "Processing",
+  free: "Free", not_required: "Free", paid: "Paid", pending: "Pending", processing: "Processing",
   failed: "Failed", refunded: "Refunded", demo_unverified: "Unverified",
 };
 
@@ -21,6 +21,10 @@ function summary({ registrations }, { payment }) {
   return {
     All: count(registrations.total),
     active: count(registrations.active),
+    Total: count(payment.byStatus.paid) + count(payment.free),
+    Failed: count(payment.byStatus.failed),
+    Processing: count(payment.byStatus.processing),
+    Refunded: count(payment.byStatus.refunded),
     Paid: count(payment.byStatus.paid),
     Pending: count(payment.byStatus.pending),
     Free: count(payment.free),
@@ -61,7 +65,7 @@ export function paymentReport(registrationKpi, paymentKpi) {
 
 const text = (...values) => values.find(v => typeof v === "string" && v.trim())?.trim() || "";
 
-// Project the organizer read to display fields only. The KPI calls contain no names.
+// Only project display fields. Never forward contact data, payment IDs or raw attempts.
 export function registrationRows(workspace) {
   return workspace.registrations.map(entry => {
     const id = text(entry.id, entry.registrationId, entry._id);
@@ -77,6 +81,10 @@ export function registrationRows(workspace) {
       ["withdrawn", "cancelled", "rejected", "expired"].includes(state) ? state : "";
     const status = Object.hasOwn(statuses, entry.paymentStatus) ? statuses[entry.paymentStatus] : "Unknown";
     return {
+      ...(status === "Failed" ? {
+        failureReason: text(entry.lastAttempt?.errorDescription,
+          text(entry.lastAttempt?.errorReason).replaceAll("_", " ")) || "No reason provided by the payment provider.",
+      } : {}),
       id, name, team: team === name ? "" : team, sport, category, status,
       // Entry fees are in rupees. Only KPI amount fields are in paise.
       fee: Number.isFinite(entry.fee) && entry.fee >= 0 ? entry.fee : null,
@@ -90,7 +98,7 @@ export function registrationRows(workspace) {
 export function createReportReader({ origin = "https://jalnafirst-d1c348495722.herokuapp.com", email, password }) {
   let token;
   let signingIn;
-  let loading;
+  const loading = new Map();
 
   async function login() {
     if (!email || !password) throw new DashboardError(503, "Configure the dashboard account on the server.");
@@ -110,24 +118,19 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     return data.token;
   }
 
-  async function read(path, action, retry = true) {
+  async function read(path, retry = true) {
     if (!token) {
       signingIn ??= login().finally(() => { signingIn = undefined; });
       token = await signingIn;
     }
     const used = token;
     const response = await fetch(new URL(ROOT + path, origin), {
-      method: action ? "POST" : "GET",
-      headers: {
-        Authorization: "Bearer " + used,
-        ...(action && { "Content-Type": "application/json" }),
-      },
-      body: action ? JSON.stringify({ action }) : undefined,
+      headers: { Authorization: "Bearer " + used },
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20_000),
     });
     if (response.status === 401) {
       if (used === token) token = undefined;
-      if (retry) return read(path, action, false);
+      if (retry) return read(path, false);
       throw new DashboardError(401, "My Jalna could not renew the dashboard session.");
     }
     if (response.status === 403) throw new DashboardError(403, "The dashboard account needs organizer access.");
@@ -135,22 +138,116 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     return response.json();
   }
 
-  async function load() {
-    const [registrations, payments] = await Promise.all([
-      read("/kpi/registrations?days=1"),
-      read("/kpi/payments"),
-    ]);
-    const report = paymentReport(registrations, payments);
-    try {
-      report.registrations = registrationRows(await read("", "adminData"));
-    } catch (error) {
-      if (error instanceof DashboardError) throw error;
-      // The totals are still authoritative when the separate list fails.
-      report.registrations = null;
+  // Category search and global sorting require the full sport/status selection.
+  // Fetch remaining pages in small batches and discard contact data immediately.
+  async function entries(params) {
+    async function fetchPage(page) {
+      const query = new URLSearchParams(params);
+      query.set("page", page);
+      query.set("limit", 50);
+      const data = await read("/kpi/payments/entries?" + query);
+      if (data.page !== page || !Array.isArray(data.entries)) throw new Error("Invalid payment page");
+      return {
+        total: count(data.total), pages: count(data.pages),
+        rows: registrationRows({ registrations: data.entries }),
+      };
     }
-    return report;
+    const { total, pages, rows } = await fetchPage(1);
+    if (pages > Math.max(1, total)) throw new Error("Invalid page count");
+    for (let page = 2; page <= pages; page += 4) {
+      const batch = await Promise.all(Array.from({ length: Math.min(4, pages - page + 1) },
+        (_, index) => fetchPage(page + index)));
+      for (const part of batch) {
+        if (part.total !== total || part.pages !== pages) throw new Error("Payment pages changed");
+        rows.push(...part.rows);
+      }
+    }
+    if (rows.length !== total || new Set(rows.map(row => row.id)).size !== total) {
+      throw new Error("Incomplete payment pages");
+    }
+    return { rows, total };
   }
 
-  // Coalesce concurrent refreshes without retaining a cache of participant records.
-  return () => loading ??= load().finally(() => { loading = undefined; });
+  async function load({ status, sport }) {
+    const params = new URLSearchParams();
+    if (status !== "All") params.set("paymentStatus", status.toLowerCase());
+    if (sport) params.set("sport", sport);
+    // The unfiltered breakdown keeps the other cards and sport options available.
+    const payments = read("/kpi/payments");
+    const [registrations, breakdown, filtered, list] = await Promise.all([
+      read("/kpi/registrations?days=1"), payments,
+      params.size ? read("/kpi/payments?" + params) : payments,
+      entries(params).catch(error => {
+        if (error instanceof DashboardError) throw error;
+        return null;
+      }),
+    ]);
+    const report = paymentReport(registrations, breakdown);
+    report.asOf = new Date(Math.min(Date.parse(report.asOf), Date.parse(filtered.asOf))).toISOString();
+    // Use the selected KPI buckets. The entries API also supplies an exact total
+    // for the selected sport/status, but has no per-category total field.
+    for (const group of filtered.bySport) {
+      const target = report.bySport.find(item => item.name === group.name);
+      if (!target) continue;
+      target[status] = selectedCount(group, status, target);
+      for (const item of group.byCategory) {
+        const choice = target.byCategory.find(c => c.event === item.event);
+        if (choice) choice[status] = selectedCount(item, status, choice);
+      }
+    }
+    const scope = sport ? report.bySport.find(item => item.name === sport) : report.overall;
+    if (!scope) throw new DashboardError(400, "Unknown sport.");
+    scope[status] = selectedCount(filtered.overall, status, scope);
+    if (list && (status === "Total" || status === "All")) scope[status] = list.total;
+    return { ...report, registrations: list?.rows ?? null };
+  }
+
+  // Share only concurrent reads for the same upstream filters.
+  return async (body = "") => {
+    const params = new URLSearchParams(body);
+    const status = params.get("paymentStatus") ?? "total";
+    const sport = params.get("sport") ?? "";
+    const category = params.get("category") ?? "";
+    const query = params.get("query") ?? "";
+    if (!["total", "paid", "free", "pending", "processing", "failed", "refunded", "all"].includes(status) ||
+        sport.length > 180 || category.length > 400 || query.length > 300) {
+      throw new DashboardError(400, "Invalid payment filters.");
+    }
+    const key = JSON.stringify([status, sport]);
+    const filters = { status: status[0].toUpperCase() + status.slice(1), sport, category, query };
+    if (!loading.has(key)) loading.set(key, load(filters).finally(() => loading.delete(key)));
+    const report = await loading.get(key);
+    const { visible, summary, categories, mismatch } = filterRows(report, filters);
+    return { ...report, summary, categories, mismatch, registrations: report.registrations ? visible : null };
+  };
+}
+
+function selectedCount({ payment }, status, fallback) {
+  if (status === "All") return fallback.All;
+  if (status === "Total") return count(payment.byStatus.paid) + count(payment.free);
+  if (status === "Free") return count(payment.free);
+  return count(payment.byStatus[status.toLowerCase()]);
+}
+
+// KPI totals belong to the chosen sport or event. A name search or a status
+// button filters only the list. Fees on individual entries are not receipts.
+export function filterRows(report, { query = "", sport = "", category = "", status = "All" }) {
+  const selected = report.bySport.find(item => item.name === sport);
+  const categories = (selected ? [selected] : report.bySport).flatMap(s => s.byCategory);
+  const event = categories.find(item => item.event === category);
+  const summary = event ?? selected ?? report.overall;
+  const term = query.trim().toLowerCase();
+  const scope = (report.registrations ?? []).filter(row =>
+    (!selected || selected.name === row.sport) &&
+    (!event || event.event === row.sport + "|" + row.category)
+  );
+  const matching = scope.filter(row =>
+    status === "All" || (status === "Total" ? ["Paid", "Free"].includes(row.status) : row.status === status)
+  );
+  const visible = matching.filter(row => !term ||
+    [row.id, row.name, row.team].some(value => value.toLowerCase().includes(term)));
+  return {
+    visible, summary, categories,
+    mismatch: matching.length !== summary[status],
+  };
 }
