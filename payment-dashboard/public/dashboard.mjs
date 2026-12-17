@@ -13,9 +13,6 @@ const toggleFilters = $("#toggle-filters");
 const mobileSort = $("#mobile-sort");
 const records = $(".records");
 const pageSize = 20;
-const clock = new Intl.DateTimeFormat("en-IN", {
-  timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
 let report;
 let categoryChoices = [];
 let status = "Total";
@@ -348,11 +345,6 @@ async function load() {
     if (!response.ok) throw new Error(result.error);
     report = result;
     $("#share").hidden = !headers.Authorization || location.protocol !== "https:";
-    const updated = new Date(report.asOf);
-    $("#as-of").dateTime = report.asOf;
-    $("#as-of").textContent = clock.format(updated) + " IST";
-    $("#as-of").title = "Updated " + updated.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST";
-    $("#as-of").hidden = false;
     render();
     $("#report").hidden = false;
     message.hidden = true;
@@ -360,7 +352,6 @@ async function load() {
     if (controller.signal.aborted) return;
     $("#share").hidden = true;
     message.hidden = false;
-    $("#as-of").hidden = true;
     $("#report").hidden = true;
     $("tbody").replaceChildren();
     report = undefined;

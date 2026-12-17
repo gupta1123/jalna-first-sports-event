@@ -6,7 +6,7 @@ On a new machine, copy `env.example` to `.env.local` and set the two server-only
 
 ## Using the dashboard
 
-Choose a sport or category to update the totals. On a phone, tap **Filters**. Select a payment card to see the corresponding registrations. Expand a **Failed** badge to see the reason from the last payment attempt. Searching by name, team or registration ID narrows the list. Select **Refresh** to reload the report. The time shown is the earlier KPI timestamp in IST.
+Choose a sport or category to update the totals. On a phone, tap **Filters**. Select a payment card to see the corresponding registrations. Expand a **Failed** badge to see the reason from the last payment attempt. Searching by name, team or registration ID narrows the list. Select **Refresh** to reload the report.
 
 Open **All categories** to browse by sport. The counts follow the selected payment status. Use **Show empty categories** to include events with no registrations, or search by sport or category to find them directly. Archived categories stay hidden in the picker. Existing registrations still count toward sport and event totals.
 

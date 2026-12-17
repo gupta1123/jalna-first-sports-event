@@ -23,7 +23,6 @@ header { justify-content: space-between; margin-bottom: 25px; gap: 16px; }
 h1 { font-size: 30px; font-weight: 680; letter-spacing: -.04em; }
 .event { margin-bottom: 7px; font-size: 14px; color: var(--muted); font-weight: 500; }
 .tools { gap: 16px; }
-#as-of { background: #e4f8f0; border: 1px solid #c3eadc; color: #087155; white-space: nowrap; padding: 5px 9px; border-radius: 6px; font-size: 12px; font-weight: 550; }
 .control, input, select {
   border: 1px solid #d7dfe9; border-radius: 8px; background: white; height: 38px;
   padding: 0 12px; font-size: 13px; color: #364762; box-shadow: 0 1px 2px #16233708;
@@ -158,17 +157,16 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
   }
   button, select { touch-action: manipulation; }
   header {
-    display: grid; grid-template-columns: max-content 1fr auto;
-    grid-template-areas: "event updated refresh" "title title refresh";
+    display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "event refresh" "title refresh";
     gap: 6px 10px; margin-bottom: 18px;
   }
   header > div, header .tools { display: contents; }
   .event { grid-area: event; font-size: 13px; margin-bottom: 0; line-height: 22px; }
   h1 { grid-area: title; font-size: clamp(21px, 5.8vw, 26px); line-height: 1.15; }
-  #as-of { grid-area: updated; justify-self: start; padding: 3px 7px; font-size: 11px; }
   header:has(#share:not([hidden])) {
-    grid-template-columns: max-content 1fr auto auto;
-    grid-template-areas: "event updated share refresh" "title title share refresh";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "event share refresh" "title share refresh";
     column-gap: 6px;
   }
   #share { grid-area: share; }
@@ -269,8 +267,8 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
 
 @media (max-width: 390px) {
   header:has(#share:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
-    grid-template-areas: "event updated share refresh" "title title title title";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "event share refresh" "title title title";
     gap: 3px;
   }
   header:has(#share:not([hidden])) .event { font-size: clamp(11px, 3.4vw, 13px); line-height: 1.2; }
