@@ -299,16 +299,14 @@ async function load() {
   const message = $("#message");
   const refresh = $("#refresh");
   const headers = { "X-Dashboard": "payments" };
-  // Exchange the private link once. Never put the key in a request URL or browser storage.
+  // Keep the fragment when copying or forwarding. It stays out of HTTP request URLs.
   const key = new URLSearchParams(location.hash.slice(1)).get("access");
-  if (key !== null) {
-    history.replaceState(null, "", location.pathname);
-    if (/^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
-  }
+  if (key && /^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
+  $("#share").hidden = true;
   refresh.disabled = true;
   waitingForAccess = false;
   message.hidden = false;
-  message.textContent = report ? "Refreshing…" : "Signing in…";
+  message.textContent = report ? "Refreshing…" : "Loading registrations…";
   try {
     const response = await fetch("/api/registrations", {
       method: "POST", headers, credentials: "same-origin", redirect: "error",
@@ -317,6 +315,7 @@ async function load() {
     waitingForAccess = response.status === 401;
     if (!response.ok) throw new Error(result.error);
     report = result;
+    $("#share").hidden = !headers.Authorization || location.protocol !== "https:";
     const updated = new Date(report.asOf);
     $("#as-of").dateTime = report.asOf;
     $("#as-of").textContent = clock.format(updated) + " IST";
@@ -336,10 +335,31 @@ async function load() {
   }
 }
 
+$("#share").onclick = async () => {
+  const url = location.href;
+  if (navigator.share) {
+    try {
+      await navigator.share({ url, title: document.title });
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    const message = $("#message");
+    message.textContent = "Dashboard link copied";
+    message.hidden = false;
+    setTimeout(() => {
+      if (message.textContent === "Dashboard link copied") message.hidden = true;
+    }, 2000);
+  } catch {
+    window.prompt("Copy dashboard link", url);
+  }
+};
+
 $("#refresh").onclick = load;
-window.addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#access=")) load();
-});
+window.addEventListener("hashchange", load);
 // A staff link opened in another tab can authorize this one too.
 document.addEventListener("visibilitychange", () => {
   if (waitingForAccess && !document.hidden && !$("#refresh").disabled) load();

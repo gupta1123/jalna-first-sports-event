@@ -18,6 +18,10 @@
       </div>
       <div class="tools">
         <time id="as-of" hidden></time>
+        <button id="share" class="control" aria-label="Share dashboard link" title="Share dashboard link" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-5 5 5-5 5 5M5 12H3v9h18v-9h-2"/></svg>
+          <span>Share</span>
+        </button>
         <button id="refresh" class="control" aria-label="Refresh" title="Refresh">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>
           <span>Refresh</span>
@@ -25,7 +29,7 @@
       </div>
     </header>
 
-    <p id="message" role="status">Signing in…</p>
+    <p id="message" role="status">Loading registrations…</p>
     <div id="report" hidden>
       <section class="totals" aria-label="Filter by payment status">
         <button data-filter="All" aria-pressed="true">

@@ -5,7 +5,7 @@ export const config = { path: "/api/registrations" };
 
 const cookieName = "__Host-payments";
 const lifetime = 30 * 24 * 60 * 60;
-const privateLink = "Use the staff link or QR code once to enable automatic sign-in on this browser.";
+const privateLink = "This link is incomplete or expired. Ask the sender to use Share on the dashboard.";
 
 function equal(a, b) {
   const left = Buffer.from(a);
