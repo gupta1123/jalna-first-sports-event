@@ -217,7 +217,7 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     }
   }
 
-  async function load({ status, sport, staff }) {
+  async function load({ status, sport, includeContacts }) {
     const params = new URLSearchParams();
     if (status !== "All") params.set("paymentStatus", status.toLowerCase());
     if (sport) params.set("sport", sport);
@@ -230,7 +230,7 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
         if (error instanceof DashboardError) throw error;
         return null;
       }),
-      staff ? registrants(sport).catch(() => null) : null,
+      includeContacts ? registrants(sport).catch(() => null) : null,
     ]);
     const report = paymentReport(registrations, breakdown);
     report.asOf = new Date(Math.min(Date.parse(report.asOf), Date.parse(filtered.asOf))).toISOString();
@@ -249,8 +249,8 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     if (!scope) throw new DashboardError(400, "Unknown sport.");
     scope[status] = selectedCount(filtered.overall, status, scope);
     if (list && (status === "Total" || status === "All")) scope[status] = list.total;
-    if (staff) {
-      report.staff = true;
+    if (includeContacts) {
+      report.includeContacts = true;
       report.contactsUnavailable = !contacts;
       for (const row of list?.rows ?? []) {
         const details = contacts?.get(row.id);
@@ -262,7 +262,7 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
   }
 
   // Share only concurrent reads for the same upstream filters.
-  return async (body = "", { staff = false } = {}) => {
+  return async (body = "", { includeContacts = false } = {}) => {
     const params = new URLSearchParams(body);
     const status = params.get("paymentStatus") ?? "total";
     const sport = params.get("sport") ?? "";
@@ -272,8 +272,8 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
         sport.length > 180 || category.length > 400 || query.length > 300) {
       throw new DashboardError(400, "Invalid payment filters.");
     }
-    const key = JSON.stringify([status, sport, staff]);
-    const filters = { status: status[0].toUpperCase() + status.slice(1), sport, category, query, staff };
+    const key = JSON.stringify([status, sport, includeContacts]);
+    const filters = { status: status[0].toUpperCase() + status.slice(1), sport, category, query, includeContacts };
     if (!loading.has(key)) loading.set(key, load(filters).finally(() => loading.delete(key)));
     const report = await loading.get(key);
     const { visible, summary, categories, mismatch } = filterRows(report, filters);

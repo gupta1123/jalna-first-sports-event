@@ -265,7 +265,7 @@ test("server forwards status and sport and exposes only the failure explanation"
   assert.equal(report.summary.Failed, 1);
   assert.equal(report.registrations.length, 1);
   assert.equal(report.registrations[0].failureReason, "The UPI app did not respond in time.");
-  assert.doesNotMatch(JSON.stringify(report), /private-|paymentId|contact|lastAttempt/);
+  assert.doesNotMatch(JSON.stringify(report), /private-|paymentId|"contact"|designatedContact|lastAttempt/);
   assert.ok(calls.some(c => c.path.endsWith("/payments?paymentStatus=failed&sport=Table+Tennis")));
   assert.ok(calls.some(c => c.path.endsWith("/entries?paymentStatus=failed&sport=Table+Tennis&page=1&limit=50")));
   assert.equal((await load({ body: "paymentStatus=invalid" })).status, 400);
@@ -382,7 +382,7 @@ test("the original large fixture still filters by fee status without counting te
   }
 });
 
-test("staff columns match paginated accounts by ID and stay isolated from shared reports", async t => {
+test("both links and returning payment sessions show contacts matched by registration ID", async t => {
   const { origin, calls } = await fixture(t);
   const readReport = createReportReader({ origin, email: "demo@example.test", password: "fixture-only" });
   const site = "https://payments.example.test";
@@ -397,7 +397,7 @@ test("staff columns match paginated accounts by ID and stay isolated from shared
   const [full, shared] = await Promise.all([request(staff), request(regular)]);
   assert.equal(full.headers.get("set-cookie"), null);
   const data = await full.json();
-  assert.equal(data.staff, true);
+  assert.equal(data.includeContacts, true);
   assert.equal(data.registrations.length, 2);
   for (const row of data.registrations) {
     assert.deepEqual(row.creator, { name: "Creator 2", mobile: "9000000002" });
@@ -406,9 +406,10 @@ test("staff columns match paginated accounts by ID and stay isolated from shared
   }
   assert.doesNotMatch(JSON.stringify(data), /private-|userId|email/);
   const cookie = shared.headers.get("set-cookie").split(";")[0];
-  assert.doesNotMatch(await shared.text(), /athletes|creator|mobile/);
-  const ordinary = await request(null, "staff=true&query=9100000001", cookie);
-  assert.equal((await ordinary.json()).registrations.length, 0);
+  const regularData = await shared.json();
+  assert.equal(regularData.includeContacts, true);
+  assert.deepEqual(regularData.registrations, data.registrations);
+  assert.equal((await request(null)).status, 401);
   const callsForContacts = calls.filter(c => c.path.includes("/registrants"));
   assert.equal(callsForContacts.length, 2);
   for (const call of callsForContacts) {
@@ -416,14 +417,14 @@ test("staff columns match paginated accounts by ID and stay isolated from shared
     assert.equal(call.body, null);
     assert.match(call.path, /registrants\?page=[12]&limit=200&sport=Chess$/);
   }
-  const found = await (await request(staff, "query=9100000001")).json();
+  const found = await (await request(null, "query=9100000001", cookie)).json();
   assert.deepEqual(found.registrations.map(r => r.id), ["JSF-1"]);
 });
 
 test("a registrant outage preserves payments and reports missing details", async t => {
   const { origin } = await fixture(t, { status: c => c.path.includes("/registrants") ? 503 : 200 });
   const read = createReportReader({ origin, email: "demo@example.test", password: "fixture-only" });
-  const report = await read("", { staff: true });
+  const report = await read("", { includeContacts: true });
   assert.equal(report.contactsUnavailable, true);
   assert.equal(report.registrations.length, 2);
   assert.equal(report.summary.Total, 2);

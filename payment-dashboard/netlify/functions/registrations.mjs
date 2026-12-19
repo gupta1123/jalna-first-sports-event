@@ -48,7 +48,7 @@ export function createHandler({ origin, hash, staffHash, readReport, clock = Dat
     } else if (!hasSession(request, hash, now)) {
       return reply(401, { error: privateLink });
     }
-    // A staff link never upgrades a browser cookie or the ordinary payment link.
+    // Only the regular share link creates a persistent session.
     if (!staff) {
       const expires = now + lifetime;
       headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
@@ -57,7 +57,7 @@ export function createHandler({ origin, hash, staffHash, readReport, clock = Dat
     try {
       const body = await request.text();
       if (body.length > 10000) return reply(413, { error: "Filters too long." });
-      return reply(200, await readReport(body, { staff }));
+      return reply(200, await readReport(body, { includeContacts: true }));
     } catch (error) {
       if (error instanceof DashboardError) return reply(error.status, { error: error.message });
       return reply(502, { error: "Couldn’t load the Sports Fest payment report." });

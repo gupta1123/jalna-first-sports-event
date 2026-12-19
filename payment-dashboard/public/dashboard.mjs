@@ -184,7 +184,7 @@ function contactCell(tr, label, people) {
 function renderEntry(row) {
   const tr = document.createElement("tr");
   for (const key of ["name", "id", "sport", "category", "fee", "status"]) {
-    if (report.staff && key === "fee") {
+    if (report.includeContacts && key === "fee") {
       contactCell(tr, "Athletes", row.athletes);
       contactCell(tr, "Registered by", row.creator ? [row.creator] : []);
     }
@@ -225,9 +225,9 @@ function renderEntry(row) {
 function render() {
   const { registrations, categories, summary, mismatch } = report;
   const visible = registrations ?? [];
-  records.classList.toggle("staff", Boolean(report.staff));
-  for (const heading of $$(".staff-column")) heading.hidden = !report.staff;
-  query.placeholder = report.staff ? "Name, phone, team or ID" : "Name, team or ID";
+  records.classList.toggle("staff", Boolean(report.includeContacts));
+  for (const heading of $$(".staff-column")) heading.hidden = !report.includeContacts;
+  query.placeholder = report.includeContacts ? "Name, phone, team or ID" : "Name, team or ID";
   query.setAttribute("aria-label", "Search " + query.placeholder);
   updateFilters(categories);
   const captions = {
@@ -376,7 +376,7 @@ async function load() {
     waitingForAccess = response.status === 401;
     if (!response.ok) throw new Error(result.error);
     report = result;
-    $("#share").hidden = report.staff || !headers.Authorization || location.protocol !== "https:";
+    $("#share").hidden = link.has("staff") || !headers.Authorization || location.protocol !== "https:";
     render();
     $("#report").hidden = false;
     message.hidden = true;
@@ -428,7 +428,7 @@ window.addEventListener("hashchange", () => {
   query.value = "";
   load();
 });
-// A staff link opened in another tab can authorize this one too.
+// A payment link opened in another tab can authorize this one too.
 document.addEventListener("visibilitychange", () => {
   if (waitingForAccess && !document.hidden && !$("#refresh").disabled) load();
 });

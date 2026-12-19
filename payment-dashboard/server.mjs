@@ -54,7 +54,7 @@ export function createDashboard({
         body += chunk;
         if (body.length > 10000) return reply(413, { error: "Filters too long." });
       }
-      return reply(200, await readReport(body));
+      return reply(200, await readReport(body, { includeContacts: true }));
     } catch (error) {
       if (error instanceof DashboardError) return reply(error.status, { error: error.message });
       return reply(502, { error: "Couldn’t load the Sports Fest payment report." });
