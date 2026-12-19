@@ -21,7 +21,7 @@ The server signs in via `POST /api/auth/login` and keeps the bearer token in mem
 
 The server reads `GET /api/carnival/v1/kpi/registrations?days=1` and `GET /api/carnival/v1/kpi/payments`. The days parameter shortens the unused daily series. Counts cover the whole event. The dashboard matches sports by name and categories by their full event key. It converts KPI paise amounts to rupees for display.
 
-For the name list, the server reads `GET /api/carnival/v1/kpi/payments/entries` in pages of 50. Payment queries use `paymentStatus` and optional `sport`. All statuses omits the status parameter. The server uses the entries total for the selected total view and combines the paid and free KPI counts for categories where the API supplies no combined count. Category and text matching run on the server before the browser receives the filtered rows. Contact details and payment IDs stay out of the response.
+For the name list, the server reads `GET /api/carnival/v1/kpi/payments/entries` in pages of 50. Payment queries use `paymentStatus` and optional `sport`. All statuses omits the status parameter. The server uses the entries total for the selected total view and combines the paid and free KPI counts for categories where the API supplies no combined count. Category and text matching run on the server before the browser receives the filtered rows. The payment link excludes contacts and payment IDs.
 
 ## Netlify
 
@@ -30,3 +30,9 @@ Use a separate site with `payment-dashboard` as its base directory. The local `n
 Anyone with the full unlisted dashboard link can view registration and payment details. Use Share or copy the entire address, including the fragment, to forward it. The dashboard keeps the fragment in the address bar for sharing and sends the key in the authorization header. The plain homepage also works in previously authorized browsers for 30 days after their last visit.
 
 To revoke access, generate a new 32-byte random key encoded as base64url without padding. Set `DASHBOARD_ACCESS_HASH` to the lowercase SHA-256 hex digest of that encoded string, redeploy, and distribute the new link privately. Append `#access=` and the encoded key to the production URL ending in `/`. The new hash invalidates the previous link and sessions on the production site.
+
+## Staff access
+
+The separate staff link uses a different random 32-byte base64url key in a `#staff=` fragment. Only the SHA-256 digest of that encoded key belongs in the Netlify production Functions secret `DASHBOARD_STAFF_HASH`. Staff access requires the full link on every visit and is never granted through a payment cookie. Keep it private. Rotate this secret and redeploy to revoke the staff link independently.
+
+Only staff requests read `GET /api/carnival/v1/registrants`. The server pages accounts by sport, matches registration IDs, and returns only creator and athlete names and mobile numbers for matching payment rows. Missing numbers stay blank in the data and display as “Not provided”. Staff can search by name or phone and tap a number to call.

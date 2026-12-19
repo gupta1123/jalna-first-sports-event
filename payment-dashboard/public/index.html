@@ -109,17 +109,21 @@
           </div>
         </div>
         <p id="warning" role="status" hidden></p>
+        <div class="table-wrap">
         <table>
           <thead><tr>
             <th><button data-sort="name">Registrant</button></th>
             <th><button data-sort="id">Registration ID</button></th>
             <th><button data-sort="sport">Sport</button></th>
             <th><button data-sort="category">Category</button></th>
-            <th><button data-sort="fee">Fee</button></th>
+            <th class="staff-column" hidden>Athletes</th>
+            <th class="staff-column" hidden>Registered by</th>
+            <th class="fee-heading"><button data-sort="fee">Fee</button></th>
             <th><button data-sort="status">Payment</button></th>
           </tr></thead>
           <tbody></tbody>
         </table>
+        </div>
         <p id="empty" hidden>No matching registrations.</p>
       </section>
     </div>

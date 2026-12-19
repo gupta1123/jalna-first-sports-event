@@ -159,9 +159,35 @@ categoryMenu.onkeydown = event => {
   options[(index + step + options.length) % options.length].focus();
 };
 
+function contactCell(tr, label, people) {
+  const cell = tr.insertCell();
+  cell.className = "contacts";
+  const heading = document.createElement("b");
+  heading.textContent = label;
+  cell.append(heading);
+  const list = document.createElement("div");
+  cell.append(list);
+  if (!people?.length) list.textContent = "Unavailable";
+  for (const person of people ?? []) {
+    const item = document.createElement("div");
+    item.textContent = person.name || "Name not provided";
+    const phone = person.mobile.replace(/[\s().-]/g, "");
+    const callable = /^\+?\d{6,15}$/.test(phone);
+    const number = document.createElement(callable ? "a" : "small");
+    if (callable) number.href = "tel:" + phone;
+    number.textContent = person.mobile || "Not provided";
+    item.append(number);
+    list.append(item);
+  }
+}
+
 function renderEntry(row) {
   const tr = document.createElement("tr");
   for (const key of ["name", "id", "sport", "category", "fee", "status"]) {
+    if (report.staff && key === "fee") {
+      contactCell(tr, "Athletes", row.athletes);
+      contactCell(tr, "Registered by", row.creator ? [row.creator] : []);
+    }
     const cell = tr.insertCell();
     cell.className = key;
     const text = document.createElement("span");
@@ -199,6 +225,10 @@ function renderEntry(row) {
 function render() {
   const { registrations, categories, summary, mismatch } = report;
   const visible = registrations ?? [];
+  records.classList.toggle("staff", Boolean(report.staff));
+  for (const heading of $$(".staff-column")) heading.hidden = !report.staff;
+  query.placeholder = report.staff ? "Name, phone, team or ID" : "Name, team or ID";
+  query.setAttribute("aria-label", "Search " + query.placeholder);
   updateFilters(categories);
   const captions = {
     Total: "Paid + free",
@@ -214,7 +244,8 @@ function render() {
   $("#payment-notes").hidden = !notes;
   const warning = report.registrations === null
     ? "Registration names are unavailable. Refresh to retry."
-    : mismatch ? "The registration list differs from the latest totals. Refresh to check again." : "";
+    : mismatch ? "The registration list differs from the latest totals. Refresh to check again."
+    : report.contactsUnavailable ? "Some contact details are unavailable. Refresh to retry." : "";
   $("#warning").textContent = warning;
   $("#warning").hidden = !warning;
   query.disabled = report.registrations === null;
@@ -328,7 +359,8 @@ async function load() {
   const refresh = $("#refresh");
   const headers = { "X-Dashboard": "payments" };
   // Keep the fragment when copying or forwarding. It stays out of HTTP request URLs.
-  const key = new URLSearchParams(location.hash.slice(1)).get("access");
+  const link = new URLSearchParams(location.hash.slice(1));
+  const key = link.get("staff") ?? link.get("access");
   if (key && /^[\w-]{43}$/.test(key)) headers.Authorization = "Bearer " + key;
 
   refresh.disabled = true;
@@ -344,7 +376,7 @@ async function load() {
     waitingForAccess = response.status === 401;
     if (!response.ok) throw new Error(result.error);
     report = result;
-    $("#share").hidden = !headers.Authorization || location.protocol !== "https:";
+    $("#share").hidden = report.staff || !headers.Authorization || location.protocol !== "https:";
     render();
     $("#report").hidden = false;
     message.hidden = true;
@@ -388,7 +420,14 @@ $("#share").onclick = async () => {
 };
 
 $("#refresh").onclick = load;
-window.addEventListener("hashchange", load);
+window.addEventListener("hashchange", () => {
+  $("#share").hidden = true;
+  $("#report").hidden = true;
+  $("tbody").replaceChildren();
+  report = undefined;
+  query.value = "";
+  load();
+});
 // A staff link opened in another tab can authorize this one too.
 document.addEventListener("visibilitychange", () => {
   if (waitingForAccess && !document.hidden && !$("#refresh").disabled) load();

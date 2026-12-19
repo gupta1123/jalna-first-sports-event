@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { createDashboard } from "./server.mjs";
 import { createHandler } from "./netlify/functions/registrations.mjs";
 import { mockRegistrations } from "./fixtures/registrations.mjs";
-import { paymentReport, registrationRows, filterRows } from "./carnival.mjs";
+import { createReportReader, paymentReport, registrationRows, filterRows } from "./carnival.mjs";
 import { categoryGroups, fromPaise, paymentNotes, rupees } from "./public/payments.mjs";
 
 const timestamp = "2026-12-16T11:20:00Z";
@@ -195,6 +195,18 @@ async function fixture(t, overrides = {}, config = credentials) {
 
     };
     const { pathname, searchParams } = new URL(req.url, "http://localhost");
+    if (pathname === root + "/registrants") {
+      const page = Number(searchParams.get("page"));
+      result[req.url] = { totalAccounts: 2, pages: 2, page, accounts: [{
+        name: "Creator " + page, mobile: "900000000" + page, email: "private-email", userId: "private-user",
+        registrations: (page === 1 ? [2, 3] : [1, 0]).map(index => ({
+          id: "JSF-" + index, athletes: [
+            { name: "Player " + index, mobile: "910000000" + index },
+            { name: "Other player", mobile: "" },
+          ],
+        })),
+      }] };
+    }
     if (pathname === root + "/kpi/payments/entries") {
       const filter = searchParams.get("paymentStatus");
       const sport = searchParams.get("sport");
@@ -212,7 +224,7 @@ async function fixture(t, overrides = {}, config = credentials) {
     res.end(JSON.stringify(status === 200 ? result[req.url] : { error: "private-service-message" }));
   }));
   const base = await start(t, createDashboard({ ...config, NEXT_PUBLIC_API_BASE_URL: origin }));
-  return { calls, base, load: (options = {}) => fetch(base + "/api/registrations", { ...request, ...options }) };
+  return { calls, base, origin, load: (options = {}) => fetch(base + "/api/registrations", { ...request, ...options }) };
 }
 
 test("automatic login uses only KPI GETs and reads all paid and free pages", async t => {
@@ -368,4 +380,51 @@ test("the original large fixture still filters by fee status without counting te
     assert.equal(result.mismatch, false);
     assert.equal(result.visible.length, report.overall[status]);
   }
+});
+
+test("staff columns match paginated accounts by ID and stay isolated from shared reports", async t => {
+  const { origin, calls } = await fixture(t);
+  const readReport = createReportReader({ origin, email: "demo@example.test", password: "fixture-only" });
+  const site = "https://payments.example.test";
+  const regular = randomBytes(32).toString("base64url");
+  const staff = randomBytes(32).toString("base64url");
+  const digest = value => createHash("sha256").update(value).digest("hex");
+  const handle = createHandler({ origin: site, hash: digest(regular), staffHash: digest(staff), readReport });
+  const request = (key, body = "sport=Chess&paymentStatus=total", cookie = "") => handle(new Request(site + "/api/registrations", {
+    method: "POST", body, headers: { origin: site, "X-Dashboard": "payments", cookie,
+      ...(key && { authorization: "Bearer " + key }) },
+  }));
+  const [full, shared] = await Promise.all([request(staff), request(regular)]);
+  assert.equal(full.headers.get("set-cookie"), null);
+  const data = await full.json();
+  assert.equal(data.staff, true);
+  assert.equal(data.registrations.length, 2);
+  for (const row of data.registrations) {
+    assert.deepEqual(row.creator, { name: "Creator 2", mobile: "9000000002" });
+    assert.equal(row.athletes[0].name, "Player " + row.id.slice(-1));
+    assert.equal(row.athletes[1].mobile, "");
+  }
+  assert.doesNotMatch(JSON.stringify(data), /private-|userId|email/);
+  const cookie = shared.headers.get("set-cookie").split(";")[0];
+  assert.doesNotMatch(await shared.text(), /athletes|creator|mobile/);
+  const ordinary = await request(null, "staff=true&query=9100000001", cookie);
+  assert.equal((await ordinary.json()).registrations.length, 0);
+  const callsForContacts = calls.filter(c => c.path.includes("/registrants"));
+  assert.equal(callsForContacts.length, 2);
+  for (const call of callsForContacts) {
+    assert.equal(call.method, "GET");
+    assert.equal(call.body, null);
+    assert.match(call.path, /registrants\?page=[12]&limit=200&sport=Chess$/);
+  }
+  const found = await (await request(staff, "query=9100000001")).json();
+  assert.deepEqual(found.registrations.map(r => r.id), ["JSF-1"]);
+});
+
+test("a registrant outage preserves payments and reports missing details", async t => {
+  const { origin } = await fixture(t, { status: c => c.path.includes("/registrants") ? 503 : 200 });
+  const read = createReportReader({ origin, email: "demo@example.test", password: "fixture-only" });
+  const report = await read("", { staff: true });
+  assert.equal(report.contactsUnavailable, true);
+  assert.equal(report.registrations.length, 2);
+  assert.equal(report.summary.Total, 2);
 });

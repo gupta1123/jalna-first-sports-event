@@ -25,7 +25,7 @@ function hasSession(request, hash, now) {
   return Boolean(mac && Number(expires) > now && equal(signature(hash, expires), mac));
 }
 
-export function createHandler({ origin, hash, readReport, clock = Date.now }) {
+export function createHandler({ origin, hash, staffHash, readReport, clock = Date.now }) {
   return async request => {
     const headers = new Headers({ "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" });
     const reply = (status, data) => Response.json(data, { status, headers });
@@ -37,22 +37,27 @@ export function createHandler({ origin, hash, readReport, clock = Date.now }) {
 
     const now = Math.floor(clock() / 1000);
     const authorization = request.headers.get("authorization");
+    let staff = false;
     if (authorization) {
       const key = /^Bearer ([\w-]{43})$/.exec(authorization)?.[1];
-      if (!key || !equal(createHash("sha256").update(key).digest("hex"), hash)) {
+      const digest = key && createHash("sha256").update(key).digest("hex");
+      staff = Boolean(digest && staffHash && staffHash !== hash && equal(digest, staffHash));
+      if (!staff && (!digest || !equal(digest, hash))) {
         return reply(401, { error: privateLink });
       }
     } else if (!hasSession(request, hash, now)) {
       return reply(401, { error: privateLink });
     }
-    // Renew on each authorized visit, including browsers with a valid older cookie.
-    const expires = now + lifetime;
-    headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
-      "; Max-Age=" + lifetime + "; Path=/; Secure; HttpOnly; SameSite=Strict");
+    // A staff link never upgrades a browser cookie or the ordinary payment link.
+    if (!staff) {
+      const expires = now + lifetime;
+      headers.set("Set-Cookie", cookieName + "=" + expires + "." + signature(hash, expires) +
+        "; Max-Age=" + lifetime + "; Path=/; Secure; HttpOnly; SameSite=Strict");
+    }
     try {
       const body = await request.text();
       if (body.length > 10000) return reply(413, { error: "Filters too long." });
-      return reply(200, await readReport(body));
+      return reply(200, await readReport(body, { staff }));
     } catch (error) {
       if (error instanceof DashboardError) return reply(error.status, { error: error.message });
       return reply(502, { error: "Couldn’t load the Sports Fest payment report." });
@@ -63,6 +68,7 @@ export function createHandler({ origin, hash, readReport, clock = Date.now }) {
 export default createHandler({
   origin: process.env.URL,
   hash: process.env.DASHBOARD_ACCESS_HASH,
+  staffHash: process.env.DASHBOARD_STAFF_HASH,
   readReport: createReportReader({
     email: process.env.DASHBOARD_LOGIN_EMAIL,
     password: process.env.DASHBOARD_LOGIN_PASSWORD,

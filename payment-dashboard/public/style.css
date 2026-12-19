@@ -114,7 +114,7 @@ table { width: 100%; border-collapse: collapse; text-align: left; }
 th, td { padding: 12px 16px; }
 th:first-child, td:first-child { padding-left: 24px; }
 th:last-child, td:last-child { padding-right: 24px; width: 15%; }
-th:nth-child(5), .fee { text-align: right; padding-right: 5%; }
+.fee-heading, .fee { text-align: right; padding-right: 5%; }
 th { background: #f8fafe; color: #56667f; border-block: 1px solid var(--line); font-size: 12px; font-weight: 600; white-space: nowrap; }
 th button:hover { color: var(--accent); }
 th button::after { content: "↕"; color: #8391a5; margin-left: 5px; }
@@ -143,7 +143,7 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
   .toolbar { padding: 14px; }
   input { width: 218px; }
   th, td { padding-inline: 10px; }
-  th:nth-child(5), .fee { padding-right: 16px; }
+  .fee-heading, .fee { padding-right: 16px; }
 }
 @media (max-width: 800px), (max-width: 960px) and (pointer: coarse) {
   body {
@@ -292,4 +292,31 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
   .status summary { min-height: 44px; }
   tr:has(details[open]) { grid-template-areas: "name name fee" "sport category category" "id id id" "status status status"; }
   tr:has(details[open]) .status { justify-self: stretch; max-width: none; margin-left: 0; text-align: left; }
+}
+
+.contacts { overflow-wrap: anywhere; color: #243650; font-weight: 500; }
+.contacts b { display: none; }
+.contacts div + div { margin-top: 9px; }
+.contacts a, .contacts small { display: block; width: fit-content; margin-top: 3px; font-size: 13px; }
+.contacts a { color: var(--accent); text-decoration: none; padding: 2px 0; }
+.contacts a:hover { text-decoration: underline; }
+.contacts small { color: var(--muted); font-weight: 400; }
+@media (min-width: 801px) and (pointer: fine), (min-width: 961px) {
+  main:has(.staff) { width: min(1370px, 96%); }
+  .staff .table-wrap { overflow-x: auto; }
+  .staff table { min-width: 990px; }
+  .staff :is(th, td) { padding-inline: 10px; }
+  .staff :is(th, td):first-child { padding-left: 18px; }
+  .staff .contacts { width: 16%; }
+  .staff :is(.name, .category, .id, .sport) { overflow-wrap: anywhere; }
+  .staff th:last-child, .staff td:last-child { width: 12%; }
+  .staff .fee { white-space: nowrap; }
+}
+@media (max-width: 800px), (max-width: 960px) and (pointer: coarse) {
+  tbody tr td.contacts:nth-child(n) {
+    grid-column: 1 / -1; display: grid; grid-template-columns: 100px minmax(0, 1fr);
+    gap: 8px; padding-top: 9px; margin-top: 5px; border-top: 1px solid #edf0f5;
+  }
+  .contacts b { display: block; font-size: 12px; color: var(--muted); font-weight: 550; }
+  .contacts a { padding: 5px 0; font-size: 14px; }
 }

@@ -189,19 +189,48 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     return { rows, total };
   }
 
-  async function load({ status, sport }) {
+  // Registrant pages count accounts. Each account may own several entries.
+  async function registrants(sport) {
+    const contacts = new Map();
+    const person = p => ({ name: text(p.name), mobile: text(p.mobile) });
+    let total;
+    let seen = 0;
+    for (let page = 1; ; page++) {
+      const params = new URLSearchParams({ page, limit: 200 });
+      if (sport) params.set("sport", sport);
+      const data = await read("/registrants?" + params);
+      total ??= count(data.totalAccounts);
+      if (data.page !== page || data.totalAccounts !== total || !Array.isArray(data.accounts)) {
+        throw new Error("Invalid registrants page");
+      }
+      for (const account of data.accounts) {
+        const creator = person(account);
+        for (const registration of account.registrations) {
+          const id = text(registration.id);
+          if (!id || contacts.has(id)) throw new Error("Ambiguous registration");
+          contacts.set(id, { creator, athletes: (registration.athletes ?? []).map(person) });
+        }
+      }
+      seen += data.accounts.length;
+      if (seen === total) return contacts;
+      if (!data.accounts.length || seen > total || page >= data.pages) throw new Error("Incomplete registrants");
+    }
+  }
+
+  async function load({ status, sport, staff }) {
     const params = new URLSearchParams();
     if (status !== "All") params.set("paymentStatus", status.toLowerCase());
     if (sport) params.set("sport", sport);
     // The unfiltered breakdown keeps the other cards and sport options available.
     const payments = read("/kpi/payments");
-    const [registrations, breakdown, filtered, list] = await Promise.all([
+    const [registrations, breakdown, filtered, list, contacts] = await Promise.all([
       read("/kpi/registrations?days=1"), payments,
       params.size ? read("/kpi/payments?" + params) : payments,
       entries(params).catch(error => {
         if (error instanceof DashboardError) throw error;
         return null;
       }),
+      staff ? registrants(sport).catch(() => null) : null,
     ]);
     const report = paymentReport(registrations, breakdown);
     report.asOf = new Date(Math.min(Date.parse(report.asOf), Date.parse(filtered.asOf))).toISOString();
@@ -220,11 +249,20 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
     if (!scope) throw new DashboardError(400, "Unknown sport.");
     scope[status] = selectedCount(filtered.overall, status, scope);
     if (list && (status === "Total" || status === "All")) scope[status] = list.total;
+    if (staff) {
+      report.staff = true;
+      report.contactsUnavailable = !contacts;
+      for (const row of list?.rows ?? []) {
+        const details = contacts?.get(row.id);
+        if (details) Object.assign(row, details);
+        else report.contactsUnavailable = true;
+      }
+    }
     return { ...report, registrations: list?.rows ?? null };
   }
 
   // Share only concurrent reads for the same upstream filters.
-  return async (body = "") => {
+  return async (body = "", { staff = false } = {}) => {
     const params = new URLSearchParams(body);
     const status = params.get("paymentStatus") ?? "total";
     const sport = params.get("sport") ?? "";
@@ -234,8 +272,8 @@ export function createReportReader({ origin = "https://jalnafirst-d1c348495722.h
         sport.length > 180 || category.length > 400 || query.length > 300) {
       throw new DashboardError(400, "Invalid payment filters.");
     }
-    const key = JSON.stringify([status, sport]);
-    const filters = { status: status[0].toUpperCase() + status.slice(1), sport, category, query };
+    const key = JSON.stringify([status, sport, staff]);
+    const filters = { status: status[0].toUpperCase() + status.slice(1), sport, category, query, staff };
     if (!loading.has(key)) loading.set(key, load(filters).finally(() => loading.delete(key)));
     const report = await loading.get(key);
     const { visible, summary, categories, mismatch } = filterRows(report, filters);
@@ -265,8 +303,11 @@ export function filterRows(report, { query = "", sport = "", category = "", stat
   const matching = scope.filter(row =>
     status === "All" || (status === "Total" ? ["Paid", "Free"].includes(row.status) : row.status === status)
   );
-  const visible = matching.filter(row => !term ||
-    [row.id, row.name, row.team].some(value => value.toLowerCase().includes(term)));
+  const visible = matching.filter(row => {
+    if (!term || [row.id, row.name, row.team].some(value => value.toLowerCase().includes(term))) return true;
+    return row.creator && [row.creator, ...row.athletes].some(person =>
+      person.name.toLowerCase().includes(term) || person.mobile.includes(term));
+  });
   return {
     visible, summary, categories,
     mismatch: matching.length !== summary[status],
