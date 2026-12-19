@@ -171,10 +171,7 @@ function contactCell(tr, label, people) {
   for (const person of people ?? []) {
     const item = document.createElement("div");
     item.textContent = person.name || "Name not provided";
-    const phone = person.mobile.replace(/[\s().-]/g, "");
-    const callable = /^\+?\d{6,15}$/.test(phone);
-    const number = document.createElement(callable ? "a" : "small");
-    if (callable) number.href = "tel:" + phone;
+    const number = document.createElement("small");
     number.textContent = person.mobile || "Not provided";
     item.append(number);
     list.append(item);

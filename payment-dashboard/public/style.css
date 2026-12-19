@@ -297,10 +297,10 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
 .contacts { overflow-wrap: anywhere; color: #243650; font-weight: 500; }
 .contacts b { display: none; }
 .contacts div + div { margin-top: 9px; }
-.contacts a, .contacts small { display: block; width: fit-content; margin-top: 3px; font-size: 13px; }
-.contacts a { color: var(--accent); text-decoration: none; padding: 2px 0; }
-.contacts a:hover { text-decoration: underline; }
-.contacts small { color: var(--muted); font-weight: 400; }
+.contacts small {
+  display: block; width: fit-content; margin-top: 3px; font-size: 13px;
+  color: var(--muted); font-weight: 400;
+}
 @media (min-width: 801px) and (pointer: fine), (min-width: 961px) {
   main:has(.staff) { width: min(1370px, 96%); }
   .staff .table-wrap { overflow-x: auto; }
@@ -318,5 +318,5 @@ td { color: #394a63; height: 58px; font-size: 13.5px; }
     gap: 8px; padding-top: 9px; margin-top: 5px; border-top: 1px solid #edf0f5;
   }
   .contacts b { display: block; font-size: 12px; color: var(--muted); font-weight: 550; }
-  .contacts a { padding: 5px 0; font-size: 14px; }
+  .contacts small { padding: 5px 0; font-size: 14px; }
 }
